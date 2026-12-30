@@ -1,0 +1,102 @@
+import { Link } from 'react-router-dom'
+import { Bell, CheckCheck, Settings } from 'lucide-react'
+import { Avatar, Person } from '../components/People'
+import { stamp } from '../utils/dates'
+import { ErrorText, Pager, Result } from '../components/Base'
+import { useApp, useTask } from '../hooks/useData'
+import { usePage } from '../hooks/usePage'
+import { action } from '../services/api'
+export default function Notifications() {
+  const { refreshMe } = useApp(),
+    task = useTask(),
+    requests = usePage('requests'),
+    notes = usePage('notifications')
+  function respond(kind, id) {
+    task.run(async () => {
+      await action(kind, { id })
+      requests.refresh()
+      notes.refresh()
+      refreshMe()
+    })
+  }
+  return (
+    <>
+      <div className="heading row between">
+        <h1>Notifications</h1>
+        <Link to="/settings/notifications" aria-label="Notification preferences" className="icon">
+          <Settings />
+        </Link>
+      </div>
+      <ErrorText text={task.error} />
+      <Result query={requests}>
+        {() =>
+          !!(requests.items.length || requests.pager.page) && (
+            <section className="panel list">
+              <h3 className="cell">Follow requests</h3>
+              {requests.items.map((u) => (
+                <div className="cell row between wrap" key={u.id}>
+                  <Person user={u} />
+                  <div className="row">
+                    <button
+                      className="outline"
+                      disabled={task.busy}
+                      onClick={() => respond('decline', u.id)}
+                    >
+                      Decline
+                    </button>
+                    <button
+                      className="primary"
+                      disabled={task.busy}
+                      onClick={() => respond('approve', u.id)}
+                    >
+                      Approve
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <Pager {...requests.pager} />
+            </section>
+          )
+        }
+      </Result>
+      <Result query={notes}>
+        {() => (
+          <section className="panel list">
+            {(notes.items.some((n) => !n.seen) || notes.pager.more) && (
+              <button className="cell accent" disabled={task.busy} onClick={() => respond('seen')}>
+                <CheckCheck />
+                Mark all as read
+              </button>
+            )}
+            {notes.items.map((n) => (
+              <Link
+                className={'row cell notification' + (n.seen ? '' : ' unread')}
+                key={n.id}
+                to={
+                  n.post_id
+                    ? '/post/' + n.post_id
+                    : n.user
+                      ? '/@' + n.user.username
+                      : '/settings/account'
+                }
+              >
+                {n.user ? <Avatar user={n.user} /> : <img src="/cloud.png" width="42" alt="Cloudder" />}
+                <div>
+                  <strong>{n.user?.display_name}</strong> {n.details}
+                  <small>{stamp(n.created_at)}</small>
+                </div>
+              </Link>
+            ))}
+            {!notes.items.length && (
+              <div className="empty">
+                <Bell />
+                <h3>No notifications yet</h3>
+              </div>
+            )}
+            <Pager {...notes.pager} />
+          </section>
+        )}
+      </Result>
+    </>
+  )
+}

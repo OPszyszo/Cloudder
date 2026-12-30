@@ -1,0 +1,67 @@
+import { createClient } from '@supabase/supabase-js'
+import { Capacitor } from '@capacitor/core'
+
+export const native = Capacitor.isNativePlatform()
+const secureStorage = native
+  ? (await import('@aparajita/capacitor-secure-storage')).SecureStorage
+  : undefined
+export const site = (import.meta.env.VITE_APP_URL || location.origin).replace(/\/$/, '')
+const url = import.meta.env.VITE_SUPABASE_URL
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY
+export const db =
+  url && key
+    ? createClient(url, key, {
+        auth: {
+          flowType: 'pkce',
+          storage: secureStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: !native,
+        },
+      })
+    : null
+export const redirect = (path) => (native ? 'app.cloudder.android://auth' : location.origin) + path
+
+export function unwrap({ data, error }) {
+  if (error) throw error
+  return data
+}
+export async function rpc(name, params = {}) {
+  if (!db) throw Error('Cloudder needs a Supabase connection. Check the website configuration.')
+  return unwrap(await db.rpc(name, params).abortSignal(AbortSignal.timeout(20000)))
+}
+export async function action(kind, payload = {}) {
+  const result = await rpc('perform_action', { kind, payload })
+  if (result?.error) throw Error(result.error)
+  return result
+}
+export async function edge(body) {
+  const result = await db.functions.invoke('account', { body })
+  if (result.error) {
+    const detail = await result.error.context?.json?.().catch(() => null)
+    throw Error(detail?.error || 'Could not complete the request. Check your connection and try again.')
+  }
+  return result.data
+}
+export async function oauth(provider) {
+  const settings = await fetch(url + '/auth/v1/settings', { headers: { apikey: key } })
+  if (settings.ok && !(await settings.json()).external?.[provider])
+    throw Error('This sign-in provider is not enabled yet. Please use email for now.')
+  const { url: link } = unwrap(
+    await db.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: redirect('/home'), skipBrowserRedirect: native },
+    }),
+  )
+  if (native) await (await import('@capacitor/browser')).Browser.open({ url: link })
+}
+export async function signOut() {
+  unwrap(await db.auth.signOut({ scope: 'local' }))
+}
+export function message(error) {
+  if (error?.code === '23514') return 'Check the length and format of your entry.'
+  if (error?.code === '23505') return 'This name is already taken. Please choose another.'
+  if (/network|failed to fetch|timeout|aborted/i.test(error?.message))
+    return 'Could not connect. Check your network and try again.'
+  return error?.message || 'Something went wrong. Please try again.'
+}

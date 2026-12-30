@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { CalendarDays, Flag, Ban, LockKeyhole, Pencil } from 'lucide-react'
+import { Feed } from './Feed'
+import { Avatar, Name, Follow, Report, Badge } from '../components/People'
+import { ErrorText, Result } from '../components/Base'
+import { useApp, useTask } from '../hooks/useData'
+import { useRead } from '../hooks/usePage'
+import { action } from '../services/api'
+export default function Profile() {
+  const handle = useParams().username,
+    username = handle.startsWith('@') ? handle.slice(1).toLowerCase() : '',
+    query = useRead('profile', { username }),
+    { me, notify } = useApp(),
+    task = useTask(),
+    navigate = useNavigate(),
+    [report, set] = useState(false)
+  return (
+    <Result query={query}>
+      {(p) =>
+        !p ? (
+          <div className="empty">
+            <h2>Profile unavailable</h2>
+            <Link to="/home">Back to Home</Link>
+          </div>
+        ) : (
+          <>
+            <div className="panel cell stack profile">
+              <div className="row between">
+                <Avatar user={p} large />
+                {p.id === me.id ? (
+                  <Link className="outline" to="/settings/profile">
+                    <Pencil />
+                    Edit profile
+                  </Link>
+                ) : (
+                  <Follow user={p} refresh={query.refresh} />
+                )}
+              </div>
+              <div>
+                <h1>
+                  <Name user={{ ...p, badges: [] }} />
+                </h1>
+                <p>@{p.username}</p>
+              </div>
+              <div className="row wrap">
+                {p.badges.map((b) => (
+                  <Badge key={b.name} badge={b} full />
+                ))}
+              </div>
+              {p.bio && <div className="body-text">{p.bio}</div>}
+              <small className="row">
+                <CalendarDays size={16} />
+                Joined {new Date(p.created_at).toLocaleDateString('en', { dateStyle: 'long' })}
+              </small>
+              <div className="row wrap">
+                <span>
+                  <b>{p.followers_count}</b> followers
+                </span>
+                <span>
+                  <b>{p.following_count}</b> following
+                </span>
+              </div>
+              {p.id !== me.id && (
+                <div className="row wrap">
+                  <button onClick={() => set(true)}>
+                    <Flag />
+                    Report
+                  </button>
+                  <button
+                    disabled={task.busy}
+                    className="danger"
+                    onClick={() =>
+                      task.run(async () => {
+                        if (confirm('Block @' + p.username + ' and remove follow relationships?')) {
+                          await action('block', { id: p.id })
+                          navigate('/home')
+                          notify('Account blocked.')
+                        }
+                      })
+                    }
+                  >
+                    <Ban />
+                    Block
+                  </button>
+                </div>
+              )}
+              <ErrorText text={task.error} />
+            </div>
+            {report && <Report id={p.id} type="profile" close={() => set(false)} />}
+            {p.can_read ? (
+              <Feed section="profile_posts" filters={{ username }} />
+            ) : (
+              <div className="panel empty">
+                <LockKeyhole />
+                <h3>This profile is private</h3>
+                <p>Only approved followers can see these posts.</p>
+              </div>
+            )}
+          </>
+        )
+      }
+    </Result>
+  )
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Service status · Cloudder</title>
+    <link rel="icon" href="/favicon.png" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/status.css" />
+  </head>
+  <body>
+    <main class="status">
+      <a class="brand" href="/"><img src="/cloud.png" alt="" />Cloudder</a>
+      <h1>Service status</h1>
+      <section aria-live="polite">
+        <h2 id="current">Checking services…</h2>
+        <p id="announcement"></p>
+        <dl>
+          <dt>Maintenance</dt>
+          <dd id="maintenance">Checking</dd>
+          <dt>Last status update</dt>
+          <dd id="updated">Checking</dd>
+        </dl>
+      </section>
+      <div class="row between">
+        <a href="/">Back to Cloudder</a><button class="outline" id="refresh">Refresh</button>
+      </div>
+    </main>
+    <script type="module" src="/src/status.js"></script>
+  </body>
+</html>

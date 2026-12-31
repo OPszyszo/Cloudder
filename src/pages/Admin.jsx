@@ -26,6 +26,7 @@ import { status } from '../services/status'
 import { accepts, prepare, upload, cleanup } from '../services/images'
 import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
+import AdminFeatures from '../components/AdminFeatures'
 const sections = {
   dashboard: LayoutDashboard,
   users: Users,
@@ -36,17 +37,31 @@ const sections = {
   badges: BadgeCheck,
   maintenance: Wrench,
   settings: Settings,
+  automod: Shield,
+  domains: Shield,
+  queue: Flag,
+  feedback: MessagesSquare,
+  'whats-new': FileText,
+  security: Shield,
 }
 const title = (name) =>
-  name === 'maintenance'
+  ({
+    automod: 'AutoMod Settings',
+    domains: 'Link Domains',
+    queue: 'Moderation Queue',
+    feedback: 'Feedback',
+    'whats-new': 'What’s New',
+    security: 'Security Events',
+  })[name] ||
+  (name === 'maintenance'
     ? 'Maintenance Mode'
     : name === 'badges'
       ? 'Badge Management'
-      : name[0].toUpperCase() + name.slice(1)
+      : name[0].toUpperCase() + name.slice(1))
 export default function Admin() {
   const { me } = useApp(),
     section = useLocation().pathname.split('/')[2]
-  if (!Object.hasOwn(sections, section) || (!me.admin && section !== 'reports'))
+  if (!Object.hasOwn(sections, section) || (!me.admin && !['reports', 'queue'].includes(section)))
     return <Navigate to={me.admin ? '/admin/dashboard' : '/admin/reports'} replace />
   return (
     <div className="app-bg">
@@ -55,7 +70,7 @@ export default function Admin() {
           <Brand />
           <nav>
             {Object.entries(sections)
-              .filter(([name]) => me.admin || name === 'reports')
+              .filter(([name]) => me.admin || ['reports', 'queue'].includes(name))
               .map(([name, Icon]) => (
                 <NavLink key={name} to={'/admin/' + name}>
                   <Icon />
@@ -73,7 +88,9 @@ export default function Admin() {
             <p>Cloudder administration</p>
             <h1>{title(section)}</h1>
           </div>
-          {['users', 'roles', 'comments', 'posts', 'reports'].includes(section) ? (
+          {['automod', 'domains', 'queue', 'feedback', 'whats-new', 'security'].includes(section) ? (
+            <AdminFeatures section={section} />
+          ) : ['users', 'roles', 'comments', 'posts', 'reports'].includes(section) ? (
             <Management section={section} />
           ) : (
             <Configuration section={section} />

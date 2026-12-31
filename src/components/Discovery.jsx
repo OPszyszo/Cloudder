@@ -13,7 +13,7 @@ export function Suggestions() {
     <section className="panel list suggestions">
       <div className="cell">
         <h2>Suggested for you</h2>
-        <small>Recent accounts you do not follow. No activity tracking.</small>
+        <small>People you may know through public connections. No activity tracking.</small>
       </div>
       <Result query={query}>
         {(users) => (
@@ -21,6 +21,12 @@ export function Suggestions() {
             {users.map((user) => (
               <div key={user.id} className="cell row between wrap">
                 <Person user={user} />
+                {!!user.mutual_count && (
+                  <small>
+                    {user.mutual_count} shared public{' '}
+                    {Number(user.mutual_count) === 1 ? 'connection' : 'connections'}
+                  </small>
+                )}
                 <div className="row">
                   <Follow user={user} refresh={query.refresh} />
                   <button

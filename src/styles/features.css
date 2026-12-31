@@ -1,0 +1,137 @@
+.profile-qr {
+  width: min(100%, 300px);
+  height: auto;
+  align-self: center;
+  border-radius: 16px;
+  background: white;
+}
+.qr-share {
+  text-align: center;
+}
+.qr-share > .row {
+  justify-content: center;
+}
+.qr-share input {
+  font-size: 13px;
+}
+.state-pill,
+.version-pill {
+  display: inline-flex;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: var(--tint);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.version-pill {
+  font-size: 16px;
+  padding: 7px 14px;
+}
+.state-pill.rejected,
+.state-pill.failed {
+  color: var(--danger, #c73b47);
+}
+.review-note {
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--page);
+  overflow-wrap: anywhere;
+}
+.feature-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.whats-new h2 {
+  font-size: 24px;
+  line-height: 1.35;
+}
+.whats-new h3 {
+  font-size: 14px;
+  color: var(--blue);
+  margin-bottom: 12px;
+}
+.whats-new ul {
+  padding-left: 20px;
+  display: grid;
+  gap: 12px;
+  line-height: 1.7;
+}
+.whats-new section {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.section-title {
+  margin-top: 12px;
+}
+.welcome-tour {
+  padding-top: 20px;
+}
+.welcome-tour h2 {
+  font-size: 28px;
+  line-height: 1.3;
+}
+.welcome-tour > p {
+  min-height: 75px;
+  line-height: 1.8;
+}
+.welcome-tour progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--blue);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tour-icon {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 24px;
+  background: var(--tint);
+  color: var(--blue);
+}
+.trend {
+  padding: 8px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.trend:last-child {
+  border: 0;
+}
+.discovery-side .trend small {
+  display: inline;
+  margin: 0 5px 0 0;
+}
+.trend strong {
+  overflow-wrap: anywhere;
+}
+.feature-shortcuts {
+  align-items: stretch;
+}
+.tabs a[aria-current='page'] {
+  background: var(--tint);
+  color: var(--blue);
+}
+@media (max-width: 700px) {
+  .welcome-tour h2 {
+    font-size: 24px;
+  }
+  .welcome-tour .row {
+    gap: 5px;
+  }
+  .whats-new h2 {
+    font-size: 21px;
+  }
+  .feature-shortcuts > * {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}

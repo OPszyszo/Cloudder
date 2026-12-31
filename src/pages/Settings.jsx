@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import {
   Monitor,
   Sun,
@@ -22,6 +22,7 @@ import { action, db, edge, oauth, signOut, unwrap } from '../services/api'
 import { accepts, prepare, upload, cleanup } from '../services/images'
 import { HiddenWords, ActiveSessions } from '../components/PrivacyControls'
 import NotificationControls from '../components/NotificationControls'
+import { ProfileQR } from '../components/Features'
 const sections = {
   account: Settings2,
   profile: UserRound,
@@ -59,9 +60,11 @@ export default function Settings() {
   )
 }
 function Account() {
-  const { session, me } = useApp(),
+  const { session, me, refreshMe } = useApp(),
     task = useTask(),
-    [deleting, set] = useState(false)
+    [deleting, set] = useState(false),
+    [deactivating, setDeactivating] = useState(false),
+    [qr, setQr] = useState(false)
   return (
     <>
       <h2>Account</h2>
@@ -78,6 +81,73 @@ function Account() {
       </button>
       <hr />
       <ConnectedAccounts />
+      <hr />
+      <h3>Make Cloudder yours</h3>
+      <div className="row wrap feature-shortcuts">
+        <button className="outline" onClick={() => setQr(true)}>
+          Share profile QR
+        </button>
+        <button className="outline" onClick={() => window.dispatchEvent(new Event('cloudder-tour'))}>
+          Replay welcome tour
+        </button>
+        <Link to="/scheduled" className="outline">
+          Scheduled posts
+        </Link>
+        <Link to="/pending" className="outline">
+          Pending posts
+        </Link>
+        <Link to="/whats-new" className="outline">
+          What’s New
+        </Link>
+        <Link to="/feedback" className="outline">
+          Send feedback
+        </Link>
+      </div>
+      {qr && <ProfileQR user={me} close={() => setQr(false)} />}
+      <hr />
+      <h3>Deactivate account</h3>
+      <p>
+        Take a break. Your profile and content will be hidden, and your data will be kept. Sign in and
+        choose Reactivate to return.
+      </p>
+      <button className="outline" onClick={() => setDeactivating(true)}>
+        Deactivate account
+      </button>
+      {deactivating && (
+        <Modal
+          title="Take a break from Cloudder?"
+          close={() => {
+            if (!task.busy) setDeactivating(false)
+          }}
+        >
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const confirmation = e.target.confirmation.value
+              task.run(async () => {
+                await action('deactivate', { confirmation })
+                setDeactivating(false)
+                refreshMe()
+              })
+            }}
+          >
+            <p>
+              Your profile, posts and comments will be hidden. Other sessions will end and notifications
+              on this account will pause. Scheduled posts wait until you return. Your data is retained.
+            </p>
+            <Field
+              label="Type DEACTIVATE to confirm"
+              name="confirmation"
+              pattern="DEACTIVATE"
+              autoComplete="off"
+              required
+            />
+            <ErrorText text={task.error} />
+            <Submit busy={task.busy}>Deactivate account</Submit>
+          </form>
+        </Modal>
+      )}
       <hr />
       <h3>Delete account</h3>
       <p>Permanently remove your profile, posts, uploaded photos and social connections.</p>
@@ -364,6 +434,10 @@ function Security() {
   return (
     <>
       <h2>Security</h2>
+      <p>
+        New sign-ins appear in account notifications. Several new sessions within ten minutes also
+        trigger a security alert. Review the sessions below if you do not recognize a sign-in.
+      </p>
       <ActiveSessions />
       <hr />
       <form

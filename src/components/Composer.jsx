@@ -5,6 +5,7 @@ import { accepts, prepare, upload, cleanup } from '../services/images'
 import { useApp, useTask } from '../hooks/useData'
 import { ErrorText, Field, Modal, Submit } from './Base'
 import { Person, Photo } from './People'
+import { localDate } from '../utils/dates'
 export const categories = [
   'General',
   'Art',
@@ -27,11 +28,12 @@ export function Preview({ blob }) {
   }, [blob])
   return <img src={src} alt="Upload preview" />
 }
-export default function Composer({ post, close, saved }) {
+export default function Composer({ post, scheduled = false, close, saved }) {
   const { me } = useApp(),
     task = useTask(),
     [body, setBody] = useState(post?.body || ''),
-    [images, setImages] = useState(post?.images || [])
+    [images, setImages] = useState(post?.images || []),
+    [plan, setPlan] = useState(scheduled)
   async function add(files) {
     if (images.length + files.length > 4) throw Error('Choose up to four images.')
     const additions = []
@@ -45,14 +47,18 @@ export default function Composer({ post, close, saved }) {
       const paths = []
       for (const image of images)
         paths.push(typeof image === 'string' ? image : await upload(image, 'post'))
-      const { id } = await action(post ? 'edit' : 'post', {
-        ...data,
-        body: body.trim(),
-        images: paths,
-        id: post?.id,
-      })
+      const { id, publication_state } = await action(
+        plan ? (post ? 'edit_scheduled' : 'schedule_post') : post ? 'edit' : 'post',
+        {
+          ...data,
+          scheduled_at: plan ? new Date(data.scheduled_at).toISOString() : undefined,
+          body: body.trim(),
+          images: paths,
+          id: post?.id,
+        },
+      )
       if (post || images.length) cleanup()
-      saved(id)
+      saved(id, publication_state)
     })
   }
   return (
@@ -127,14 +133,46 @@ export default function Composer({ post, close, saved }) {
             </select>
           </Field>
         </div>
+        {(!post || scheduled) && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={plan}
+                disabled={scheduled}
+                onChange={(e) => setPlan(e.target.checked)}
+              />
+              Schedule for later
+            </label>
+            {plan && (
+              <Field
+                label={'Publish on (' + Intl.DateTimeFormat().resolvedOptions().timeZone + ')'}
+                type="datetime-local"
+                name="scheduled_at"
+                required
+                min={localDate(new Date(Date.now() + 120000))}
+                defaultValue={localDate(post?.scheduled_at)}
+              />
+            )}
+            {plan && (
+              <small>
+                Up to five scheduled posts. Choose a time at least two minutes from now. Link and word
+                checks also run at publication time.
+              </small>
+            )}
+          </>
+        )}
         <small>
           Share your own work. AI-generated content is prohibited. Add up to four images, {me.max_mb} MB
           each.{' '}
           {me.is_private ? 'Only approved followers can see this post.' : 'Your post will be public.'}
         </small>
+        <small>
+          Unapproved links and filtered words are sent for review before anyone else can see the post.
+        </small>
         <ErrorText text={task.error} />
         <Submit busy={task.busy} disabled={task.busy || (!body.trim() && !images.length)}>
-          {post ? 'Save changes' : 'Publish post'}
+          {plan ? (post ? 'Save schedule' : 'Schedule post') : post ? 'Save changes' : 'Publish post'}
         </Submit>
       </form>
     </Modal>

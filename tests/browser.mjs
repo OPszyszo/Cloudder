@@ -4,6 +4,7 @@ import { database } from './database.mjs'
 import { randomUUID, createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { featureChecks } from './features-browser.mjs'
 
 // Tests use disposable identities and PostgreSQL in memory. No hosted accounts or posts.
 const pg = await database(),
@@ -91,8 +92,9 @@ await context.addInitScript(() => {
   })
 })
 const memberContext = await browser.newContext({ viewport: { width: 360, height: 800 } })
-const setupRoutes = async (context, uid, sid, user) =>
-  context.route('https://local-test.supabase.co/**', async (route) => {
+const setupRoutes = async (context, uid, sid, user) => {
+  await context.addInitScript((id) => localStorage.setItem('cloudder.tour.12.' + id, 'done'), uid)
+  await context.route('https://local-test.supabase.co/**', async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname
     const reply = (json, status = 200) =>
@@ -114,6 +116,8 @@ const setupRoutes = async (context, uid, sid, user) =>
     if (path === '/functions/v1/account') {
       if (req.headers()['content-type']?.includes('application/json')) {
         const body = req.postDataJSON()
+        if (body.operation === 'login_alert') return reply({ sent: 0 })
+        if (body.operation === 'dispatch_push') return reply({ ok: true })
         if (body.operation === 'push_config')
           return reply({
             browser: true,
@@ -209,6 +213,7 @@ const setupRoutes = async (context, uid, sid, user) =>
       return reply({ message: e.message }, 400)
     }
   })
+}
 await setupRoutes(context, uid, sid, user)
 await setupRoutes(memberContext, otherId, otherSession, {
   ...user,
@@ -489,7 +494,7 @@ try {
   await page.getByText('light', { exact: true }).click()
   await go('notifications')
   await button('Mark all as read').click()
-  await page.locator('.notification.unread').waitFor({ state: 'hidden' })
+  await page.waitForFunction(() => !document.querySelector('.notification.unread'))
   await page.setViewportSize({ width: 390, height: 844 })
   const member = await memberContext.newPage()
   member.setDefaultTimeout(7500)
@@ -548,6 +553,7 @@ try {
   await member.locator('.profile .badge-overflow').click()
   await member.locator('dialog .Verified').waitFor()
   await member.getByRole('button', { name: 'Close', exact: true }).click()
+  await featureChecks({ page, member, pg, uid, otherId, base, shot })
   await pg.query('select public.cache_github_release($1)', [
     {
       id: 456789,

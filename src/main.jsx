@@ -1,10 +1,10 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Context, useData } from './hooks/useData'
-import { db, native, desktop, signOut } from './services/api'
+import { Context, useData, useTask } from './hooks/useData'
+import { action, db, native, desktop, signOut } from './services/api'
 import { status } from './services/status'
-import { Loading, Result } from './components/Base'
+import { Loading, Result, ErrorText, Submit } from './components/Base'
 import { ShieldAlert } from 'lucide-react'
 import { stamp } from './utils/dates'
 import Auth from './pages/Auth'
@@ -15,9 +15,41 @@ const Legal = lazy(() => import('./pages/Legal'))
 import Install from './components/Install'
 import './styles/base.css'
 import './styles/app.css'
+import './styles/features.css'
 const Social = lazy(() => import('./layouts/Social'))
 const Admin = lazy(() => import('./pages/Admin'))
 const publicPaths = ['login', 'register', 'forgot-password', 'verify-email', 'reset-password']
+
+function DeactivatedScreen({ refresh }) {
+  const task = useTask()
+  return (
+    <main className="center app-bg suspension-screen">
+      <img className="cloud" src="/cloud.png" alt="Cloudder" />
+      <h1>Account deactivated</h1>
+      <section className="panel cell stack moderation-note">
+        <p>
+          Your profile and content are hidden. Your data is still here whenever you are ready to return.
+        </p>
+        <p>Reactivate to make your profile visible again and resume scheduled posts.</p>
+      </section>
+      <Submit
+        busy={task.busy}
+        onClick={() =>
+          task.run(async () => {
+            await action('reactivate', { confirmation: 'REACTIVATE' })
+            refresh()
+          })
+        }
+      >
+        Reactivate account
+      </Submit>
+      <button className="outline" onClick={() => task.run(signOut)}>
+        Sign out
+      </button>
+      <ErrorText text={task.error} />
+    </main>
+  )
+}
 
 function Application() {
   const [session, setSession] = useState(undefined),
@@ -42,30 +74,31 @@ function Application() {
   const hiddenWords = useData(
     'read_data',
     { section: 'hidden_words' },
-    !!session && !!me.data && !me.data.banned && !me.data.deleted,
+    !!session && !!me.data && !me.data.banned && !me.data.deleted && !me.data.deactivated,
   )
   useEffect(() => {
     if (me.data?.deleted) setDeletedNotice(true)
   }, [me.data?.deleted])
   useEffect(() => {
-    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    if (!session || !me.data || me.data.banned || me.data.deleted || me.data.deactivated) return
     return setupReleaseChecks(session.user, me.data.notifications, me.refresh)
   }, [
     session?.user.id,
     !!me.data,
     me.data?.banned,
     me.data?.deleted,
+    me.data?.deactivated,
     me.data?.notifications?.enabled,
     me.data?.notifications?.account,
     me.data?.notifications?.windows_push,
     me.data?.notifications?.android_push,
   ])
   useEffect(() => {
-    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    if (!session || !me.data || me.data.banned || me.data.deleted || me.data.deactivated) return
     return setupSession(session)
-  }, [session?.user.id, !!me.data, me.data?.banned, me.data?.deleted])
+  }, [session?.user.id, !!me.data, me.data?.banned, me.data?.deleted, me.data?.deactivated])
   useEffect(() => {
-    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    if (!session || !me.data || me.data.banned || me.data.deleted || me.data.deactivated) return
     let canceled = false,
       dispose
     setupNotifications(session.user, me.data.notifications, navigate, me.refresh)
@@ -82,6 +115,7 @@ function Application() {
     session?.user.id,
     me.data?.banned,
     me.data?.deleted,
+    me.data?.deactivated,
     me.data?.notifications?.enabled,
     me.data?.notifications?.windows_push,
     me.data?.notifications?.android_push,
@@ -193,6 +227,7 @@ function Application() {
   if (!service || session === undefined || (session && me.loading)) return <Loading />
   const paused = service.active && !me.data?.admin
   const portal = adminPath && !session
+  if (session && me.data?.deactivated) return <DeactivatedScreen refresh={me.refresh} />
   if (paused && !portal && !deletedNotice && !(session && (me.data?.banned || me.data?.deleted)))
     return (
       <main className="center">

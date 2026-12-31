@@ -8,6 +8,7 @@ Cloudder shares one React interface across the website, the Android Capacitor ap
 - [Connect and disconnect accounts](docs/connected-accounts.md)
 - [Windows build and Discord Rich Presence](windows/README.md)
 - [Cloudder 1.1 social and privacy features](docs/social-privacy-1.1.md)
+- [Cloudder 1.2 website features, moderation and deployment](docs/feature-update-1.2.md)
 - [Browser, Windows, and Android notifications](docs/notifications.md)
 
 ## Website

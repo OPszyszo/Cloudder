@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { CalendarDays, Flag, Ban, LockKeyhole, Pencil } from 'lucide-react'
+import { CalendarDays, Flag, Ban, LockKeyhole, Pencil, QrCode } from 'lucide-react'
+import { ProfileQR } from '../components/Features'
 import { Feed } from './Feed'
 import { Avatar, Name, Follow, Report, BadgeGroup } from '../components/People'
 import Connections from '../components/Connections'
@@ -17,6 +18,7 @@ export default function Profile() {
     task = useTask(),
     navigate = useNavigate(),
     [report, set] = useState(false),
+    [qr, setQr] = useState(false),
     [connections, setConnections] = useState(null),
     pinned = useRead('pinned_post', { username })
   useEffect(() => {
@@ -53,6 +55,9 @@ export default function Profile() {
             <div className="panel cell stack profile">
               <div className="row between">
                 <Avatar user={p} large />
+                <button className="icon" aria-label="Share profile QR code" onClick={() => setQr(true)}>
+                  <QrCode />
+                </button>
                 {p.id === me.id ? (
                   <Link className="outline" to="/settings/profile">
                     <Pencil />
@@ -119,6 +124,7 @@ export default function Profile() {
               <ErrorText text={task.error} />
             </div>
             {report && <Report id={p.id} type="profile" close={() => set(false)} />}
+            {qr && <ProfileQR user={p} close={() => setQr(false)} />}
             {connections && (
               <Connections user={p} type={connections} close={() => setConnections(null)} />
             )}

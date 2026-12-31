@@ -31,6 +31,8 @@ export function Footer() {
       <Link to="/terms">Terms</Link>
       <Link to="/privacy-policy">Privacy</Link>
       <Link to="/community-guidelines">Community guidelines</Link>
+      <Link to="/whats-new">What’s New</Link>
+      <Link to="/feedback">Feedback</Link>
       <a href={native ? 'https://cloudder.vercel.app/status' : '/status'}>Status</a>
     </footer>
   )

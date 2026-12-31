@@ -11,6 +11,9 @@ import {
   ShieldCheck,
   LogOut,
   SquarePen,
+  CalendarClock,
+  Sparkles,
+  MessageSquare,
 } from 'lucide-react'
 import { Brand, Footer } from '../components/Base'
 import { Avatar, Name } from '../components/People'
@@ -21,6 +24,7 @@ import { Explore, Home, Detail, Feed } from '../pages/Feed'
 import Profile from '../pages/Profile'
 import Notifications from '../pages/Notifications'
 import Settings from '../pages/Settings'
+import { MyPosts, WhatsNew, Feedback, WelcomeTour } from '../components/Features'
 export default function Social() {
   const { me, notify } = useApp(),
     [create, set] = useState(false),
@@ -34,6 +38,9 @@ export default function Social() {
     ['/notifications', 'Notifications', Bell],
     [profile, 'Profile', UserRound],
     ['/settings', 'Settings', Gear],
+    ['/scheduled', 'Scheduled', CalendarClock],
+    ['/whats-new', 'What’s New', Sparkles],
+    ['/feedback', 'Feedback', MessageSquare],
   ]
   if (me.admin || me.moderator) links.push(['/admin', me.admin ? 'Admin' : 'Reports', ShieldCheck])
   return (
@@ -104,6 +111,10 @@ export default function Social() {
               }
             />
             <Route path="notifications" element={<Notifications />} />
+            <Route path="scheduled" element={<MyPosts />} />
+            <Route path="pending" element={<MyPosts pending />} />
+            <Route path="whats-new" element={<WhatsNew />} />
+            <Route path="feedback" element={<Feedback />} />
             <Route path="post/:postId" element={<Detail />} />
             <Route path="settings/*" element={<Settings />} />
             <Route path=":username" element={<Profile />} />
@@ -136,12 +147,20 @@ export default function Social() {
         {create && (
           <Composer
             close={() => set(false)}
-            saved={(id) => {
+            saved={(id, state) => {
               set(false)
-              navigate('/post/' + id)
+              navigate(
+                state === 'scheduled'
+                  ? '/scheduled'
+                  : state === 'pending' || state === 'rejected'
+                    ? '/pending'
+                    : '/post/' + id,
+              )
+              if (state === 'pending') notify('Post sent for moderator review.')
             }}
           />
         )}
+        <WelcomeTour />
       </div>
     </div>
   )

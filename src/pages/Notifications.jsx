@@ -95,7 +95,11 @@ export default function Notifications() {
                         ? '/post/' + n.post_id
                         : n.user
                           ? '/@' + n.user.username
-                          : '/settings/account'
+                          : /sign-in|Security alert:/i.test(n.details)
+                            ? '/settings/security'
+                            : /^Your post was /i.test(n.details)
+                              ? '/pending'
+                              : '/settings/account'
                   }
                 >
                   {n.user ? (

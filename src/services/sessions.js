@@ -1,4 +1,4 @@
-import { action, native, desktop } from './api'
+import { action, edge, native, desktop } from './api'
 
 export function deviceInfo() {
   const agent = navigator.userAgent
@@ -53,7 +53,8 @@ export function setupSession(session) {
       return
     pending = true
     try {
-      await action('session_touch', deviceInfo())
+      const result = await action('session_touch', deviceInfo())
+      if (result.login_alert) await edge({ operation: 'login_alert' }).catch(() => {})
       localStorage.setItem(storageKey, String(Date.now()))
     } catch {
     } finally {

@@ -9,12 +9,14 @@ import { action } from '../services/api'
 import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
 import { Suggestions, FollowedHashtags, HashtagFollow } from '../components/Discovery'
+import { Trending } from '../components/Features'
 
 function DiscoveryLayout({ children }) {
   return (
     <div className="discovery-layout">
       <div className="feed-main">{children}</div>
       <aside className="discovery-side" aria-label="Discover your community">
+        <Trending />
         <FollowedHashtags />
         <Suggestions />
       </aside>

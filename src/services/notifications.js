@@ -71,12 +71,12 @@ export async function enableDeviceNotifications(uid) {
       }
     })
   } else {
-    const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY
-    if (!publicKey) throw Error('Browser push needs VAPID configuration first.')
     if (!('serviceWorker' in navigator) || !('PushManager' in window))
       throw Error('Push notifications are not supported in this browser.')
     const config = await edge({ operation: 'push_config' })
-    if (!config.browser) throw Error('The server needs VAPID configuration first.')
+    const publicKey = config.publicKey || import.meta.env.VITE_VAPID_PUBLIC_KEY
+    if (!config.browser || !publicKey)
+      throw Error('Browser notifications are temporarily unavailable. Please try again later.')
     if ((await Notification.requestPermission()) !== 'granted')
       throw Error('Allow notifications in your browser settings to continue.')
     const registration = await navigator.serviceWorker.register('/sw.js')

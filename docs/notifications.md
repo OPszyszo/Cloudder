@@ -23,10 +23,12 @@ Obecny build, przygotowany bez projektu Firebase, nie udaje aktywnego FCM: przyc
 
 1. Lokalnie wygeneruj parę VAPID poleceniem: npx --yes web-push@4.0.0 generate-vapid-keys --json.
 2. W Supabase Edge Functions Secrets zapisz **VAPID_PUBLIC_KEY**, **VAPID_PRIVATE_KEY** oraz **VAPID_SUBJECT**, np. mailto:support@example.com z rzeczywistym adresem kontaktowym.
-3. Ten sam **publiczny** klucz ustaw jako **VITE_VAPID_PUBLIC_KEY** w konfiguracji Vercela i lokalnego frontendu. Wdróż frontend ponownie. Klucz prywatny pozostaje wyłącznie sekretem serwera.
+3. Wdróż funkcję Edge `account`. Zalogowana aplikacja pobiera publiczny klucz z operacji `push_config`; nie trzeba kopiować go do Vercela ani budować aplikacji ponownie po konfiguracji VAPID. `VITE_VAPID_PUBLIC_KEY` pozostaje opcjonalnym ustawieniem zgodności. Klucz prywatny pozostaje wyłącznie sekretem serwera.
 4. Po zalogowaniu kliknij **Enable on this device** i zaakceptuj zgodę przeglądarki. Samo wejście w ustawienia nie wywołuje pytania o zgodę.
 
 Brave może wymagać włączenia obsługi usług push Google w swoich ustawieniach. Zmiany takich ustawień wykonuje użytkownik. Obsługa push zależy od możliwości danej przeglądarki i systemu.
+
+W projekcie produkcyjnym Clouddera para VAPID i funkcja `account` zostały skonfigurowane 31 grudnia 2026 r. Konfiguracja serwera jest dostępna; rzeczywiste dostarczenie push wymaga zgody i subskrypcji konkretnej przeglądarki.
 
 ## Preferencje, prywatność i dostarczanie
 

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import { createServer, webRoot } from './web.mjs'
 import { database } from './database.mjs'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -34,9 +34,7 @@ const web = await createServer({
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('local-test'),
     'import.meta.env.VITE_ANDROID_APK_URL': JSON.stringify('/Cloudder.apk'),
     'import.meta.env.VITE_TURNSTILE_SITE_KEY': 'false',
-    'import.meta.env.VITE_VAPID_PUBLIC_KEY': JSON.stringify(
-      Buffer.from([4, ...Array(64).fill(1)]).toString('base64url'),
-    ),
+    'import.meta.env.VITE_VAPID_PUBLIC_KEY': JSON.stringify(''),
   },
 })
 await web.listen()
@@ -116,7 +114,12 @@ const setupRoutes = async (context, uid, sid, user) =>
     if (path === '/functions/v1/account') {
       if (req.headers()['content-type']?.includes('application/json')) {
         const body = req.postDataJSON()
-        if (body.operation === 'push_config') return reply({ browser: true, android: false })
+        if (body.operation === 'push_config')
+          return reply({
+            browser: true,
+            android: false,
+            publicKey: Buffer.from([4, ...Array(64).fill(1)]).toString('base64url'),
+          })
         if (body.operation === 'check_release') {
           assert.equal(body.platform, 'windows')
           assert.equal(body.version, '1.1.0')
@@ -261,7 +264,20 @@ try {
   await page.locator('[name=username]').fill('testperson')
   await page.locator('[name=email]').fill(user.email)
   await page.locator('[name=password]').fill('test-only-password')
-  await page.getByRole('checkbox').check()
+  const consent = page.getByRole('checkbox', { name: 'I agree to the' })
+  assert.equal(await consent.isChecked(), false)
+  await button('Create account').click()
+  assert.equal(await page.locator('[name=terms]').evaluate((input) => input.validity.valueMissing), true)
+  await page.locator('label[for=terms-consent]').click()
+  assert.equal(await consent.isChecked(), true)
+  const legalPopup = page.waitForEvent('popup')
+  await page.locator('.terms-consent').getByRole('link', { name: 'Terms', exact: true }).click()
+  const legalPage = await legalPopup
+  await legalPage.waitForLoadState()
+  await legalPage.close()
+  assert.equal(await consent.isChecked(), true)
+  await button('Show password').click()
+  assert.equal(await page.locator('[name=terms]').evaluate((input) => input.checkValidity()), true)
   await button('Create account').click()
   await text('Check your inbox')
   await go('forgot-password')
@@ -591,6 +607,69 @@ try {
   await go('admin')
   await text('Administrator sign in')
   await pg.exec('update public.maintenance_settings set enabled=false where singleton')
+  const desktopContext = await browser.newContext()
+  await setupRoutes(desktopContext, uid, sid, user)
+  await desktopContext.addInitScript(() => {
+    window.cloudderDesktop = {
+      platform: 'windows',
+      version: '1.1.1',
+      notificationsAvailable: false,
+      openSignIn: async (url) => {
+        window.testAuthorizationUrl = url
+      },
+      onAuthLink: (receive) => {
+        window.testAuthReturn = receive
+        return () => {}
+      },
+    }
+    localStorage['cloudder.release-check.' + 'test'] = String(Date.now())
+  })
+  const desktopPage = await desktopContext.newPage()
+  desktopPage.on('pageerror', (error) => errors.push(error.message))
+  await desktopPage.goto(base + 'login')
+  await desktopPage.route('https://local-test.supabase.co/auth/v1/settings', (route) =>
+    route.fulfill({ json: { external: { discord: true } } }),
+  )
+  await desktopPage.route('https://local-test.supabase.co/functions/v1/account', (route) =>
+    route.fulfill({ json: { release: null } }),
+  )
+  await desktopPage.getByRole('button', { name: 'Discord', exact: true }).click()
+  await desktopPage.waitForFunction(() => !!window.testAuthorizationUrl)
+  const desktopUrl = new URL(await desktopPage.evaluate(() => window.testAuthorizationUrl))
+  assert.equal(desktopUrl.searchParams.get('redirect_to'), 'cloudder://auth/home')
+  assert.equal(
+    new URL(desktopPage.url()).pathname,
+    '/login',
+    'Desktop sign-in must leave the app on its page while the provider opens externally',
+  )
+  let exchanges = 0
+  await desktopPage.route('https://local-test.supabase.co/auth/v1/token**', async (route) => {
+    const payload = route.request().postDataJSON()
+    assert.equal(payload.auth_code, 'desktop-return-code')
+    assert.equal(
+      createHash('sha256').update(payload.code_verifier).digest('base64url'),
+      desktopUrl.searchParams.get('code_challenge'),
+    )
+    exchanges++
+    await route.fulfill({
+      json: {
+        access_token: 'test-only',
+        refresh_token: 'test-only',
+        token_type: 'bearer',
+        expires_in: 3600,
+        user,
+      },
+    })
+  })
+  await desktopPage.evaluate(() =>
+    window.testAuthReturn('cloudder://auth/home?code=desktop-return-code'),
+  )
+  await desktopPage.getByText('You’re all caught up').waitFor()
+  await desktopPage.evaluate(() =>
+    window.testAuthReturn('cloudder://auth/home?code=desktop-return-code'),
+  )
+  assert.equal(exchanges, 1, 'A native callback must exchange its code exactly once')
+  await desktopContext.close()
   await go('')
   await text('Welcome back')
   await shot('mobile')

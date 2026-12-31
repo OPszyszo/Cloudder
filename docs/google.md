@@ -6,15 +6,16 @@ Przyciski **Google** są już na stronach logowania i rejestracji. Przygotuj dos
 
 W [Supabase → Authentication → URL Configuration](https://supabase.com/dashboard/project/tcvvmrrxsmrsludqyfhj/auth/url-configuration) ustaw **Site URL** na `https://cloudder.vercel.app`. W **Redirect URLs** dodaj każdy używany adres oddzielnie. Jeśli konfigurowałeś już drugiego dostawcę, wystarczy sprawdzić te ustawienia.
 
-| Gdzie otwierasz Clouddera | Adres po zalogowaniu |
-| --- | --- |
-| Strona na Vercel | `https://cloudder.vercel.app/home` |
-| Aplikacja Android | `app.cloudder.android://auth/home` |
+| Gdzie otwierasz Clouddera       | Adres po zalogowaniu                                                                   |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| Strona na Vercel                | `https://cloudder.vercel.app/home`                                                     |
+| Aplikacja Android               | `app.cloudder.android://auth/home`                                                     |
+| Aplikacja Windows               | `cloudder://auth/home`                                                                 |
 | Komputer podczas pracy lokalnej | `http://127.0.0.1:5173/home` lub `http://localhost:5173/home` zgodnie z paskiem adresu |
 
-Zapisz zmiany. W środowisku produkcyjnym pozostaw tylko używane adresy. Jeśli korzystasz też z resetowania hasła przez e-mail, dodaj dla tych samych adresów ścieżkę `/reset-password` w miejsce `/home`.
+Dla łączenia kont dodaj też `/settings/account` dla każdej platformy. Zapisz zmiany. W środowisku produkcyjnym pozostaw tylko używane adresy. Jeśli korzystasz też z resetowania hasła przez e-mail, dodaj dla tych samych adresów ścieżkę `/reset-password` w miejsce `/home`.
 
-Cloudder otwiera logowanie w przeglądarce, także na Androidzie. Po potwierdzeniu dostawca wraca do Supabase, a Supabase przekierowuje do Clouddera. Poniższy adres zwrotny jest wspólny dla wszystkich tych wersji, gdy łączysz się z projektem Cloudder w chmurze.
+Cloudder otwiera zgodę dostawcy w przeglądarce, także na Androidzie i Windowsie. Rozpocznij logowanie wewnątrz aplikacji; po zgodzie zaakceptuj otwarcie Clouddera, jeśli system o to poprosi. Po potwierdzeniu dostawca wraca do Supabase, a Supabase przekierowuje do Clouddera. Poniższy adres zwrotny jest wspólny dla wszystkich tych wersji, gdy łączysz się z projektem Cloudder w chmurze.
 
 ```text
 https://tcvvmrrxsmrsludqyfhj.supabase.co/auth/v1/callback

@@ -17,7 +17,7 @@ export const db =
           storage: secureStorage,
           persistSession: true,
           autoRefreshToken: true,
-          detectSessionInUrl: !native,
+          detectSessionInUrl: !native && !desktop,
         },
       })
     : null
@@ -51,16 +51,21 @@ export async function oauth(provider, { link = false } = {}) {
   const settings = await fetch(url + '/auth/v1/settings', { headers: { apikey: key } })
   if (settings.ok && !(await settings.json()).external?.[provider])
     throw Error('This sign-in provider is not enabled yet. Please use email for now.')
+  const destination = redirect(link ? '/settings/account' : '/home')
   const { url: authorizationUrl } = unwrap(
     await db.auth[link ? 'linkIdentity' : 'signInWithOAuth']({
       provider,
       options: {
-        redirectTo: redirect(link ? '/settings/account' : '/home'),
+        redirectTo: destination,
         skipBrowserRedirect: native || !!desktop,
       },
     }),
   )
-  if (native) await (await import('@capacitor/browser')).Browser.open({ url: authorizationUrl })
+  if (!authorizationUrl) throw Error('The sign-in provider did not return an authorization URL.')
+  if (native)
+    await (
+      await import('@capacitor/browser')
+    ).Browser.open({ url: authorizationUrl, windowName: '_system' })
   else if (desktop) await desktop.openSignIn(authorizationUrl)
 }
 export async function signOut() {
@@ -68,6 +73,10 @@ export async function signOut() {
   unwrap(await db.auth.signOut({ scope: 'local' }))
 }
 export function message(error) {
+  if (/code challenge does not match|code verifier|pkce.*(expired|missing)/i.test(error?.message))
+    return native || desktop
+      ? 'This sign-in was started in another app or has expired. Start sign-in again here and return to Cloudder.'
+      : 'This sign-in was started in another browser or the Cloudder app. Return there and try signing in again.'
   if (error?.code === 'manual_linking_disabled')
     return 'Connecting accounts is currently unavailable. Please try again later.'
   if (error?.code === 'identity_already_exists')

@@ -39,14 +39,17 @@ export default function Auth({ mode = 'login', admin = false }) {
   const [show, toggle] = useState(false),
     [notice, setNotice] = useState(''),
     [token, setToken] = useState(''),
+    [termsAccepted, setTermsAccepted] = useState(false),
     challenge = useRef(null)
   function submit(e) {
     e.preventDefault()
-    const { email, password, username, repeat, website } = Object.fromEntries(
+    const { email, password, username, repeat, website, terms } = Object.fromEntries(
       new FormData(e.currentTarget),
     )
     task.run(async () => {
       setNotice('')
+      if (register && (!termsAccepted || terms !== 'accepted'))
+        throw Error('Accept the Terms and Community guidelines to create your account.')
       if (!reset && password && password.length > 128) throw Error('Enter up to 128 characters.')
       if (website || (captchaKey && !token && !reset)) throw Error('Complete the security check first.')
       if (!db) throw Error('Supabase is not configured.')
@@ -185,13 +188,28 @@ export default function Auth({ mode = 'login', admin = false }) {
               </label>
             )}
             {register && (
-              <label className="check">
-                <input type="checkbox" required />
+              <div className="check terms-consent">
+                <input
+                  id="terms-consent"
+                  name="terms"
+                  value="accepted"
+                  type="checkbox"
+                  required
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                />
                 <span>
-                  I agree to the <Link to="/terms">Terms</Link> and{' '}
-                  <Link to="/community-guidelines">Community guidelines</Link>.
+                  <label htmlFor="terms-consent">I agree to the </label>
+                  <Link to="/terms" target="_blank" rel="noopener noreferrer">
+                    Terms
+                  </Link>{' '}
+                  and{' '}
+                  <Link to="/community-guidelines" target="_blank" rel="noopener noreferrer">
+                    Community guidelines
+                  </Link>
+                  .
                 </span>
-              </label>
+              </div>
             )}
             {captchaKey && !reset && (
               <Suspense fallback={<p>Loading security check…</p>}>

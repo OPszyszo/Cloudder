@@ -4,6 +4,7 @@ export function pushConfiguration() {
   return {
     browser: !!(Deno.env.get('VAPID_PUBLIC_KEY') && Deno.env.get('VAPID_PRIVATE_KEY') && Deno.env.get('VAPID_SUBJECT')),
     android: !!Deno.env.get('FIREBASE_SERVICE_ACCOUNT'),
+    publicKey: Deno.env.get('VAPID_PUBLIC_KEY') || null,
   }
 }
 let googleToken, googleExpiry = 0

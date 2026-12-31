@@ -292,6 +292,8 @@ try {
   const discovery = page.getByRole('complementary', { name: 'Discover your community' })
   await discovery.getByRole('heading', { name: 'Followed hashtags', exact: true }).waitFor()
   await discovery.getByRole('heading', { name: 'Suggested for you', exact: true }).waitFor()
+  await discovery.locator('.suggestions .name-line > .Verified').waitFor()
+  assert.equal(await discovery.locator('.badge-preview .Verified').count(), 0)
   for (const width of [1920, 1320, 1180, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     const feedBox = await page.locator('.feed-main').boundingBox()
@@ -541,6 +543,8 @@ try {
   await member.getByRole('button', { name: 'Check status' }).click()
   await member.getByText(/suspension has been lifted/).waitFor()
   await member.goto(base + '@another_member')
+  await member.locator('.profile h1 .name-line > .Verified').waitFor()
+  assert.equal(await member.locator('.profile .badge-preview .Verified').count(), 0)
   await member.locator('.profile .badge-overflow').click()
   await member.locator('dialog .Verified').waitFor()
   await member.getByRole('button', { name: 'Close', exact: true }).click()

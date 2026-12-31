@@ -12,11 +12,11 @@
   },
   "android": {
     "file": "Cloudder-Android.apk",
-    "version": "1.1.3",
-    "bytes": 6294603,
-    "sha256": "4c34cbb8299df362826a035cd5462c37e3474bfe6fabd37805378cf12485769f",
+    "version": "1.1.4",
+    "bytes": 6294599,
+    "sha256": "569d3821c38c66754ba19b74d3344c51834e2ae240bcdbeb5726c00f7bec7b5e",
     "notes": [
-      "Followed hashtags and suggestions are available below your feed on smaller screens."
+      "Verified stays beside the display name, including for accounts with more than three badges."
     ]
   }
 }

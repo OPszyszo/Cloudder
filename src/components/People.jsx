@@ -99,9 +99,12 @@ export function BadgeGroup({ user, full = false }) {
         onClick={() => setOpen(true)}
       >
         <span className="badge-preview" aria-hidden="true">
-          {badges.slice(0, 3).map((b) => (
-            <Badge key={b.name} badge={b} />
-          ))}
+          {badges
+            .filter((b) => b.name !== 'Verified')
+            .slice(0, 3)
+            .map((b) => (
+              <Badge key={b.name} badge={b} />
+            ))}
         </span>
         <span>3+</span>
       </button>
@@ -125,7 +128,7 @@ export function Name({ user, compact = false }) {
     <span className="name">
       <span className="name-line">
         <span>{user.display_name}</span>
-        {(user.badges?.length || 0) <= 3 && <Verified user={user} />}
+        <Verified user={user} />
       </span>
       {!compact && <BadgeGroup user={user} />}
       {user.is_private && <LockKeyhole size={14} />}

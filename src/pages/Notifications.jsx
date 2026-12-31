@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Bell, CheckCheck, Settings } from 'lucide-react'
-import { Avatar, Person } from '../components/People'
+import { Avatar, Person, Name } from '../components/People'
 import { stamp } from '../utils/dates'
 import { ErrorText, Pager, Result } from '../components/Base'
 import { useApp, useTask } from '../hooks/useData'
@@ -82,7 +82,7 @@ export default function Notifications() {
               >
                 {n.user ? <Avatar user={n.user} /> : <img src="/cloud.png" width="42" alt="Cloudder" />}
                 <div>
-                  <strong>{n.user?.display_name}</strong> {n.details}
+                  {n.user && <Name user={n.user} compact />} {n.details}
                   <small>{stamp(n.created_at)}</small>
                 </div>
               </Link>

@@ -2,9 +2,11 @@ import { createRoot } from 'react-dom/client'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Context, useData } from './hooks/useData'
-import { db, native, signOut } from './services/api'
+import { db, native, desktop, signOut } from './services/api'
 import { status } from './services/status'
 import { Loading, Result } from './components/Base'
+import { ShieldAlert } from 'lucide-react'
+import { stamp } from './utils/dates'
 import Auth from './pages/Auth'
 const Legal = lazy(() => import('./pages/Legal'))
 import Install from './components/Install'
@@ -27,7 +29,10 @@ function Application() {
   const adminPath = /^\/admin(?:\/|$)/.test(location.pathname)
   const me = useData(
     'read_data',
-    { section: 'me', filters: { account: session?.user.id, maintenance: service?.active || false } },
+    {
+      section: 'session',
+      filters: { account: session?.user.id, maintenance: service?.active || false },
+    },
     !!session,
   )
   useEffect(() => {
@@ -72,8 +77,10 @@ function Application() {
     return () => subscription.unsubscribe()
   }, [])
   useEffect(() => {
-    if (!native) return
-    const dispose = import('./services/android').then((m) => m.setup(navigate, notify))
+    if (!native && !desktop) return
+    const dispose = (native ? import('./services/android') : import('./services/desktop')).then((m) =>
+      m.setup(navigate, notify),
+    )
     return () => {
       dispose.then((fn) => fn())
     }
@@ -103,9 +110,16 @@ function Application() {
   }, [location.pathname])
   useEffect(() => {
     if (!session) return
-    const timer = setInterval(me.refresh, 60000)
-    return () => clearInterval(timer)
-  }, [session?.user.id, service?.active])
+    const timer = setInterval(me.refresh, 30000)
+    const remaining = Date.parse(me.data?.ban_until) - Date.now()
+    const end = remaining > 0 && remaining < 2147483000 ? setTimeout(me.refresh, remaining + 500) : null
+    window.addEventListener('focus', me.refresh)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(end)
+      window.removeEventListener('focus', me.refresh)
+    }
+  }, [session?.user.id, me.data?.ban_until, me.refresh])
   if (problem)
     return (
       <main className="center">
@@ -132,6 +146,39 @@ function Application() {
           <em>Check status of cloudder</em>
         </a>
         {adminPath && session && <button onClick={signOut}>Sign out</button>}
+      </main>
+    )
+  if (session && me.data?.banned)
+    return (
+      <main className="center app-bg">
+        <img className="cloud" src="/cloud.png" alt="Cloudder" />
+        <h1>Account suspended</h1>
+        <section className="panel cell stack moderation-note" role="alert">
+          <div className="row">
+            <ShieldAlert />
+            Account notice
+          </div>
+          <p className="body-text">{me.data.ban_reason || 'Your account has been suspended.'}</p>
+          <p>
+            {me.data.ban_until ? (
+              <>
+                Your profile will reopen on <strong>{stamp(me.data.ban_until)}</strong> (local time).
+              </>
+            ) : (
+              'Your profile is closed until an administrator lifts the suspension.'
+            )}
+          </p>
+          <small>Temporary username · {me.data.username}</small>
+        </section>
+        <div className="row wrap">
+          <button className="outline" onClick={me.refresh} disabled={me.refreshing}>
+            Check status
+          </button>
+          <button className="primary" onClick={() => signOut().catch((e) => notify(e.message))}>
+            Sign out
+          </button>
+        </div>
+        {toast && <p role="status">{toast}</p>}
       </main>
     )
   const home = session ? <Navigate to="/home" replace /> : <Auth />

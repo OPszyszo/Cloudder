@@ -27,6 +27,7 @@ export function ThemeButton() {
 export function Footer() {
   return (
     <footer>
+      <a href={native ? 'https://cloudder.vercel.app/download' : '/download'}>Download</a>
       <Link to="/terms">Terms</Link>
       <Link to="/privacy-policy">Privacy</Link>
       <Link to="/community-guidelines">Community guidelines</Link>

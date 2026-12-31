@@ -12,14 +12,14 @@ const pages = {
     ],
     [
       'Moderation',
-      'We may remove content or suspend accounts that violate the community guidelines. Reports are reviewed by people. Service may be interrupted for maintenance.',
+      'Administrators may issue a warning, remove content or suspend accounts that violate the community guidelines. We send warnings and suspension notices even when account updates are off. Reports are reviewed by people. Service may be interrupted for maintenance.',
     ],
   ],
   'privacy-policy': [
     'Privacy policy',
     [
       'What Cloudder stores',
-      'We store your account email, login sessions, profile, posts, images, interactions, reports and settings using Supabase. Authentication providers process your sign-in when you use them.',
+      'We store your account email, login sessions, profile, posts, images, interactions, reports, moderation history and settings using Supabase. Authentication providers process your sign-in when you use them.',
     ],
     [
       'Who can see your activity',

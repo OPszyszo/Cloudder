@@ -1,0 +1,2 @@
+-- Roles, badge definitions, limits and the inactive maintenance row are created
+-- by migrations. Keep real installations free of demo users and engagement.

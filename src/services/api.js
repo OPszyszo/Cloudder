@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { Capacitor } from '@capacitor/core'
 
 export const native = Capacitor.isNativePlatform()
+export const desktop = window.cloudderDesktop?.platform === 'windows' ? window.cloudderDesktop : null
 const secureStorage = native
   ? (await import('@aparajita/capacitor-secure-storage')).SecureStorage
   : undefined
@@ -20,7 +21,8 @@ export const db =
         },
       })
     : null
-export const redirect = (path) => (native ? 'app.cloudder.android://auth' : location.origin) + path
+export const redirect = (path) =>
+  (native ? 'app.cloudder.android://auth' : desktop ? 'cloudder://auth' : location.origin) + path
 
 export function unwrap({ data, error }) {
   if (error) throw error
@@ -43,22 +45,31 @@ export async function edge(body) {
   }
   return result.data
 }
-export async function oauth(provider) {
+export async function oauth(provider, { link = false } = {}) {
+  if (!db) throw Error('Supabase is not configured.')
   const settings = await fetch(url + '/auth/v1/settings', { headers: { apikey: key } })
   if (settings.ok && !(await settings.json()).external?.[provider])
     throw Error('This sign-in provider is not enabled yet. Please use email for now.')
-  const { url: link } = unwrap(
-    await db.auth.signInWithOAuth({
+  const { url: authorizationUrl } = unwrap(
+    await db.auth[link ? 'linkIdentity' : 'signInWithOAuth']({
       provider,
-      options: { redirectTo: redirect('/home'), skipBrowserRedirect: native },
+      options: {
+        redirectTo: redirect(link ? '/settings/account' : '/home'),
+        skipBrowserRedirect: native || !!desktop,
+      },
     }),
   )
-  if (native) await (await import('@capacitor/browser')).Browser.open({ url: link })
+  if (native) await (await import('@capacitor/browser')).Browser.open({ url: authorizationUrl })
+  else if (desktop) await desktop.openSignIn(authorizationUrl)
 }
 export async function signOut() {
   unwrap(await db.auth.signOut({ scope: 'local' }))
 }
 export function message(error) {
+  if (error?.code === 'manual_linking_disabled')
+    return 'Connecting accounts is currently unavailable. Please try again later.'
+  if (error?.code === 'identity_already_exists')
+    return 'This sign-in account is already connected to another Cloudder account.'
   if (error?.code === '23514') return 'Check the length and format of your entry.'
   if (error?.code === '23505') return 'This name is already taken. Please choose another.'
   if (/network|failed to fetch|timeout|aborted/i.test(error?.message))

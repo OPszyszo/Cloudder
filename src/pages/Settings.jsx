@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import {
   Monitor,
@@ -16,9 +16,9 @@ import {
 import { useApp, useTask } from '../hooks/useData'
 import { useRead, usePage } from '../hooks/usePage'
 import { ErrorText, Field, Pager, Result, Submit, Modal } from '../components/Base'
-import { Avatar } from '../components/People'
+import { Avatar, Verified } from '../components/People'
 import { Preview } from '../components/Composer'
-import { action, db, edge, signOut, unwrap } from '../services/api'
+import { action, db, edge, oauth, signOut, unwrap } from '../services/api'
 import { accepts, prepare, upload, cleanup } from '../services/images'
 const sections = {
   account: Settings2,
@@ -64,13 +64,18 @@ function Account() {
     <>
       <h2>Account</h2>
       <div>
-        <strong>@{me.username}</strong>
+        <strong className="name-line">
+          @{me.username}
+          <Verified user={me} />
+        </strong>
         <p>{session.user.email}</p>
       </div>
       <button className="outline" disabled={task.busy} onClick={() => task.run(signOut)}>
         <LogOut />
         Sign out
       </button>
+      <hr />
+      <ConnectedAccounts />
       <hr />
       <h3>Delete account</h3>
       <p>Permanently remove your profile, posts, uploaded photos and social connections.</p>
@@ -111,6 +116,96 @@ function Account() {
         </Modal>
       )}
     </>
+  )
+}
+function ConnectedAccounts() {
+  const { session, notify } = useApp(),
+    task = useTask(),
+    [identities, setIdentities] = useState(null),
+    [loadError, setLoadError] = useState(''),
+    [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let active = true
+    async function refresh() {
+      try {
+        const data = unwrap(await db.auth.getUserIdentities())
+        if (active) {
+          setIdentities(data.identities)
+          setLoadError('')
+        }
+      } catch {
+        if (active) {
+          setIdentities(null)
+          setLoadError('Could not load your connected accounts. Please try again.')
+        }
+      }
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+    }
+  }, [session.user, retry])
+  return (
+    <section className="stack" aria-labelledby="connected-accounts">
+      <div>
+        <h3 id="connected-accounts">Connected accounts</h3>
+        <p>Connect Google or Discord to sign in to this Cloudder account.</p>
+      </div>
+      {['google', 'discord'].map((provider) => {
+        const identity = identities?.find((item) => item.provider === provider),
+          label = provider === 'google' ? 'Google' : 'Discord',
+          last = !!identity && identities.length < 2
+        return (
+          <div className="connection row between" key={provider}>
+            <div className="row">
+              <img src={'/' + provider + '.svg'} width="24" height="24" alt="" />
+              <div>
+                <strong>{label}</strong>
+                <p>{identities ? (identity ? 'Connected' : 'Not connected') : 'Checking connection…'}</p>
+                {identity?.identity_data?.email && <small>{identity.identity_data.email}</small>}
+              </div>
+            </div>
+            <button
+              className="outline"
+              disabled={!identities || task.busy || last}
+              aria-label={(identity ? 'Disconnect ' : 'Connect ') + label}
+              title={last ? 'Keep at least one sign-in method connected.' : undefined}
+              onClick={() =>
+                task.run(async () => {
+                  if (!identity) return oauth(provider, { link: true })
+                  const current = unwrap(await db.auth.getUserIdentities()).identities
+                  if (current.length < 2) throw Error('Keep at least one sign-in method connected.')
+                  const connected = current.find(
+                    (item) =>
+                      item.provider === provider &&
+                      (item.identity_id || item.id) === (identity.identity_id || identity.id),
+                  )
+                  if (!connected)
+                    throw Error('This account is already disconnected. Refresh and try again.')
+                  unwrap(await db.auth.unlinkIdentity(connected))
+                  const updated = unwrap(await db.auth.getUserIdentities())
+                  setIdentities(updated.identities)
+                  notify(label + ' disconnected.')
+                })
+              }
+            >
+              {identity ? 'Disconnect' : 'Connect'}
+            </button>
+          </div>
+        )
+      })}
+      {identities?.length === 1 && ['google', 'discord'].includes(identities[0].provider) && (
+        <p>Connect another sign-in method before disconnecting your last account.</p>
+      )}
+      <ErrorText text={loadError || task.error} />
+      {loadError && (
+        <button className="outline" onClick={() => setRetry((value) => value + 1)}>
+          Try again
+        </button>
+      )}
+    </section>
   )
 }
 function ProfileSettings() {
@@ -156,16 +251,20 @@ function EditProfile({ user }) {
             disabled={task.busy}
             onChange={(e) => {
               const f = e.target.files[0]
+              e.target.value = ''
               if (f) task.run(async () => set(await prepare(f, 'avatar', me.max_mb)))
             }}
           />
         </label>
         {avatar && (
-          <button type="button" onClick={() => set(null)}>
+          <button type="button" disabled={task.busy} onClick={() => set(null)}>
             Remove
           </button>
         )}
       </div>
+      {avatar instanceof Blob && (
+        <small role="status">Image ready. Select Save changes to update your profile photo.</small>
+      )}
       <Field
         label="Username"
         defaultValue={user.username}
@@ -344,6 +443,7 @@ function Preferences() {
                 {v}
               </label>
             ))}
+            <small>Warnings and suspension notices are always delivered.</small>
             <ErrorText text={task.error} />
             <Submit busy={task.busy}>Save preferences</Submit>
           </form>

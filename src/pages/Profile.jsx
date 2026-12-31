@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CalendarDays, Flag, Ban, LockKeyhole, Pencil } from 'lucide-react'
 import { Feed } from './Feed'
@@ -15,12 +15,27 @@ export default function Profile() {
     task = useTask(),
     navigate = useNavigate(),
     [report, set] = useState(false)
+  useEffect(() => {
+    const timer = setInterval(query.refresh, 30000)
+    window.addEventListener('focus', query.refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', query.refresh)
+    }
+  }, [query.refresh])
   return (
     <Result query={query}>
       {(p) =>
         !p ? (
           <div className="empty">
             <h2>Profile unavailable</h2>
+            <Link to="/home">Back to Home</Link>
+          </div>
+        ) : p.banned ? (
+          <div className="panel empty closed-profile">
+            <LockKeyhole />
+            <h2>Profile suspended</h2>
+            <p>{p.username}</p>
             <Link to="/home">Back to Home</Link>
           </div>
         ) : (
@@ -39,14 +54,16 @@ export default function Profile() {
               </div>
               <div>
                 <h1>
-                  <Name user={{ ...p, badges: [] }} />
+                  <Name user={p} compact />
                 </h1>
                 <p>@{p.username}</p>
               </div>
               <div className="row wrap">
-                {p.badges.map((b) => (
-                  <Badge key={b.name} badge={b} full />
-                ))}
+                {p.badges
+                  .filter((b) => b.name !== 'Verified')
+                  .map((b) => (
+                    <Badge key={b.name} badge={b} full />
+                  ))}
               </div>
               {p.bio && <div className="body-text">{p.bio}</div>}
               <small className="row">

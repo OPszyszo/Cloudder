@@ -106,14 +106,30 @@
   border-top: 1px solid var(--line);
 }
 .account .name {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  flex-wrap: nowrap;
   max-width: 132px;
 }
-.account .badge {
-  display: none;
+.account .name-line > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.connection {
+  flex-wrap: wrap;
+}
+.connection > .row {
+  min-width: 0;
+}
+.connection p {
+  margin: 3px 0;
+}
+.connection small {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.connection .row > div {
+  min-width: 0;
 }
 .account small {
   overflow: hidden;
@@ -253,7 +269,16 @@ small,
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+.name-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .badge {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -277,6 +302,92 @@ small,
 .Verified svg {
   fill: #3682ee;
   stroke: white;
+}
+.profile h1 .Verified > * {
+  width: 0.83em;
+  height: 0.83em;
+}
+.profile h1 .Verified {
+  font-size: inherit;
+}
+.Birthday.level-1 {
+  --cake: #176b51;
+  --icing: #ddf5e9;
+}
+.Birthday.level-2 {
+  --cake: #215cae;
+  --icing: #e1edff;
+}
+.Birthday.level-3 {
+  --cake: #7343ba;
+  --icing: #efe6ff;
+}
+.Birthday.level-4 {
+  --cake: #b02c63;
+  --icing: #ffe2ed;
+}
+.Birthday.level-5 {
+  --cake: #80500b;
+  --icing: #ffedb1;
+}
+.badge.Birthday {
+  color: var(--cake);
+  background: var(--icing);
+  border-radius: 8px;
+  padding: 2px 5px;
+  gap: 4px;
+}
+.badge.Birthday.full {
+  padding: 5px 8px;
+  gap: 6px;
+}
+.Birthday b {
+  display: inline-grid;
+  place-items: center;
+  background: var(--cake);
+  border-radius: 50%;
+  color: white;
+  font-size: 10px;
+  width: 15px;
+  height: 15px;
+}
+.Birthday.level-2 b {
+  border-radius: 4px;
+}
+.Birthday.level-3 b {
+  border-radius: 50% 50% 4px 4px;
+}
+.Birthday.level-4 b {
+  border-radius: 4px 50%;
+}
+.Birthday.level-5 {
+  box-shadow: inset 0 0 0 1px #e3b04b;
+}
+.Birthday.level-5 b {
+  clip-path: polygon(50% 0, 100% 30%, 88% 100%, 12% 100%, 0 30%);
+  border-radius: 0;
+}
+.closed-profile,
+.moderation-note,
+.sheet {
+  overflow-wrap: anywhere;
+}
+.moderation-note {
+  text-align: left;
+  max-width: min(460px, 100%);
+  min-width: 0;
+  gap: 12px;
+}
+.moderation-note .row {
+  color: var(--red);
+  font-weight: 650;
+}
+.moderation-note .body-text {
+  color: var(--ink);
+}
+.notification .name {
+  display: inline-flex;
+  vertical-align: middle;
 }
 .Moderator {
   color: #ba7a19;

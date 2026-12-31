@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Brand, ErrorText, Field, Result, Submit, Pager } from '../components/Base'
 import { Badge, Person } from '../components/People'
+import ModerationActions from '../components/Moderation'
 import { Gallery } from '../components/Post'
 import { localDate, stamp } from '../utils/dates'
 import { Preview } from '../components/Composer'
@@ -156,13 +157,14 @@ function Records({ section, filters }) {
   )
 }
 function Record({ item, section, refresh, badge }) {
-  const { me, notify } = useApp(),
+  const { me, notify, refreshMe } = useApp(),
     task = useTask(),
     id = item.id
   const mutate = (kind, payload, confirmText) =>
     task.run(async () => {
       if (confirmText && !window.confirm(confirmText)) return
       await action(kind, { id, ...payload })
+      if (kind === 'award' && id === me.id) refreshMe()
       refresh()
       notify('Changes saved.')
     })
@@ -189,6 +191,7 @@ function Record({ item, section, refresh, badge }) {
       {item.username ? (
         <>
           <Person user={item} />
+          {section === 'users' && <ModerationActions user={item} refresh={refresh} />}
           {!!item.flags && <small className="danger">{item.flags} flagged attempts in 24 hours</small>}
           <div className="row wrap">
             {section === 'roles' ? (
@@ -214,22 +217,7 @@ function Record({ item, section, refresh, badge }) {
               })
             ) : (
               <>
-                {section === 'users' && (
-                  <button
-                    className="outline danger"
-                    disabled={task.busy || item.roles.includes('admin')}
-                    onClick={() =>
-                      mutate(
-                        'ban',
-                        { enabled: !item.banned },
-                        (item.banned ? 'Unban' : 'Ban') + ' @' + item.username + '?',
-                      )
-                    }
-                  >
-                    {item.banned ? 'Unban' : 'Ban'}
-                  </button>
-                )}
-                {(section === 'users' || badge === 'Verified') && (
+                {!item.banned && (section === 'users' || badge === 'Verified') && (
                   <button
                     className="outline"
                     disabled={task.busy}
@@ -264,7 +252,7 @@ function Record({ item, section, refresh, badge }) {
               (['comment', 'post'].includes(item.target_type) ? (
                 remove(item.target_type, item.target_id)
               ) : (
-                <Link className="outline" to={'/admin/users?user=' + item.target.username}>
+                <Link className="outline" to={'/admin/users?user=' + item.target.id}>
                   Manage account
                 </Link>
               ))}
@@ -339,6 +327,8 @@ function BadgeForm({ badge, refresh }) {
           <span className="avatar">
             <Preview blob={icon} />
           </span>
+        ) : badge.name === 'Birthday' ? (
+          [1, 2, 3, 4, 5].map((level) => <Badge key={level} badge={{ ...badge, icon, level }} full />)
         ) : (
           <Badge badge={{ ...badge, icon }} full />
         )}
@@ -364,9 +354,11 @@ function BadgeForm({ badge, refresh }) {
       <p>
         {badge.managed
           ? 'Manually awarded by an administrator.'
-          : badge.name === 'Moderator'
-            ? 'Follows the moderator role automatically.'
-            : 'Assigned at registration.'}
+          : badge.name === 'Birthday'
+            ? 'Each completed year on Cloudder unlocks a new level, up to level 5. The icon is shared by all five levels.'
+            : badge.name === 'Moderator'
+              ? 'Follows the moderator role automatically.'
+              : 'Assigned at registration.'}
       </p>
       <Field label="Description">
         <textarea name="description" maxLength={240} required defaultValue={badge.description} />

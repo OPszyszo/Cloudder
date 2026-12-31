@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BnOPV7YY.js","assets/dist-Uvui-WYX.js"])))=>i.map(i=>d[i]);
-import{i as e}from"./dist-Uvui-WYX.js";import{n}from"./preload-helper-CcJL2XWe.js";var t=e(`Browser`,{web:()=>n(()=>import(`./web-BnOPV7YY.js`).then(e=>()=>new e.BrowserWeb),__vite__mapDeps([0,1]))});export{t};

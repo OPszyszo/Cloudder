@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
-import { BadgeCheck, Crown, Leaf, UserRound, ImageOff, Flag, LockKeyhole } from 'lucide-react'
+import { BadgeCheck, Cake, Crown, Leaf, UserRound, ImageOff, Flag, LockKeyhole } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { db, action } from '../services/api'
 import { useApp, useTask } from '../hooks/useData'
 import { ErrorText, Submit, Field, Modal } from './Base'
 
-export function Photo({ path, alt = '', ...props }) {
+export function Photo(props) {
+  return <StoredPhoto key={props.path} {...props} />
+}
+function StoredPhoto({ path, alt = '', ...props }) {
   const ref = useRef(null),
     [src, setSrc] = useState(null)
   useEffect(() => {
@@ -17,7 +20,7 @@ export function Photo({ path, alt = '', ...props }) {
         observer.disconnect()
         db.storage
           .from('cloudder')
-          .download(path)
+          .download(path, {}, { cache: 'no-store' })
           .then(({ data, error }) => {
             if (active) setSrc(error ? 'error' : (url = URL.createObjectURL(data)))
           })
@@ -32,7 +35,6 @@ export function Photo({ path, alt = '', ...props }) {
       active = false
       observer.disconnect()
       if (url) URL.revokeObjectURL(url)
-      setSrc(null)
     }
   }, [path])
   return src === 'error' ? (
@@ -53,41 +55,53 @@ export function Avatar({ user, large = false }) {
   )
 }
 export function Badge({ badge, full = false }) {
-  const Icon = { Verified: BadgeCheck, Moderator: Crown, OG: Leaf }[badge.name]
+  const Icon = { Verified: BadgeCheck, Moderator: Crown, OG: Leaf, Birthday: Cake }[badge.name]
+  const level = badge.name === 'Birthday' && badge.level
+  const label = level ? 'Birthday · Level ' + level : badge.name
   return (
     <span
-      className={'badge ' + badge.name + (full ? ' full' : '')}
-      title={badge.description}
-      aria-label={badge.name}
+      className={'badge ' + badge.name + (full ? ' full' : '') + (level ? ' level-' + level : '')}
+      title={level ? label + ' · ' + badge.description : badge.description}
+      aria-label={label}
+      role="img"
     >
       {badge.icon ? <Photo path={badge.icon} /> : Icon ? <Icon /> : null}
       {(full || !Icon) && badge.name}
+      {level && <b>{level}</b>}
     </span>
   )
 }
-export function Name({ user }) {
+export function Verified({ user }) {
+  const badge = user.badges?.find((b) => b.name === 'Verified')
+  return badge ? <Badge badge={badge} /> : null
+}
+export function Name({ user, compact = false }) {
   return (
     <span className="name">
-      {user.display_name}
-      {user.badges
-        ?.filter((b) => b.name !== 'MEMBER')
-        .map((b) => (
-          <Badge key={b.name} badge={b} />
-        ))}
+      <span className="name-line">
+        <span>{user.display_name}</span>
+        <Verified user={user} />
+      </span>
+      {!compact &&
+        user.badges
+          ?.filter((b) => !['MEMBER', 'Verified'].includes(b.name))
+          .map((b) => <Badge key={b.name} badge={b} />)}
       {user.is_private && <LockKeyhole size={14} />}
     </span>
   )
 }
 export function Person({ user, children }) {
   return (
-    <Link className="person" to={'/@' + user.username}>
+    <Link className="person" to={'/@' + encodeURIComponent(user.username)}>
       <Avatar user={user} />
       <span>
         <Name user={user} />
-        <small>
-          @{user.username}
-          {children}
-        </small>
+        {!user.banned && (
+          <small>
+            @{user.username}
+            {children}
+          </small>
+        )}
       </span>
     </Link>
   )

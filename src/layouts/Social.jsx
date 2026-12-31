@@ -58,7 +58,7 @@ export default function Social() {
             <Link className="person" to={profile}>
               <Avatar user={me} />
               <span>
-                <Name user={me} />
+                <Name user={me} compact />
                 <small>@{me.username}</small>
               </span>
             </Link>

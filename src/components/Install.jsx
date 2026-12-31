@@ -3,7 +3,7 @@ import { Download, X } from 'lucide-react'
 import { native } from '../services/api'
 export default function Install() {
   const [hide, set] = useState(localStorage.hideApp === '1')
-  const url = import.meta.env.VITE_ANDROID_APK_URL
+  const url = import.meta.env.VITE_ANDROID_APK_URL || '/download'
   if (
     native ||
     hide ||
@@ -18,7 +18,7 @@ export default function Install() {
         <strong>Get the Cloudder app</strong>
         <p>Open the downloaded APK and follow Android’s installation prompts.</p>
       </div>
-      <a className="primary" href={url} download>
+      <a className="primary" href={url}>
         <Download />
         Download
       </a>

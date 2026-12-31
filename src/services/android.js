@@ -8,13 +8,15 @@ export async function setup(navigate, notify) {
     if (
       link.protocol !== 'app.cloudder.android:' ||
       link.hostname !== 'auth' ||
-      !['/home', '/reset-password'].includes(link.pathname) ||
+      !['/home', '/reset-password', '/settings/account'].includes(link.pathname) ||
       handled.has(url)
     )
       return
     handled.add(url)
     await Browser.close().catch(() => {})
     try {
+      const problem = link.searchParams.get('error_description')
+      if (problem) throw Error(problem)
       const code = link.searchParams.get('code')
       if (!code) throw Error('This sign-in link is invalid or expired.')
       unwrap(await db.auth.exchangeCodeForSession(code))

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import jsQR from 'jsqr'
+import { adminMessageChecks } from './admin-messages-browser.mjs'
 
 export async function featureChecks({ page, member, pg, uid, otherId, base, shot }) {
   const go = (path) => page.goto(base + path)
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true }).first()
+  await adminMessageChecks({ page, member, pg, uid, otherId, base, shot })
   // Existing accounts have no tour. The persisted new-account flag opens setup.
   await go('settings/account')
   assert.equal(await page.getByRole('button', { name: 'Replay welcome tour' }).count(), 0)

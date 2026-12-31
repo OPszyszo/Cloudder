@@ -9,9 +9,13 @@ import { usePage } from '../hooks/usePage'
 import { action, native } from '../services/api'
 import ContentFilter from '../components/ContentFilter'
 import AccountNotice from '../components/AccountNotice'
+import SystemMessage from '../components/SystemMessage'
 export default function Notifications() {
   const [params, setParams] = useSearchParams(),
     [selected, setSelected] = useState(null),
+    [message, setMessage] = useState(null),
+    messageId =
+      message || (/^[0-9a-f-]{36}$/i.test(params.get('message') || '') ? params.get('message') : null),
     noticeId =
       selected || (/^[0-9a-f-]{36}$/i.test(params.get('notice') || '') ? params.get('notice') : null),
     { refreshMe } = useApp(),
@@ -83,36 +87,43 @@ export default function Notifications() {
                   target={n.release_url ? '_blank' : undefined}
                   rel={n.release_url ? 'noreferrer' : undefined}
                   onClick={
-                    /^Account warning\. /i.test(n.details)
+                    n.admin_message_id
                       ? (event) => {
                           event.preventDefault()
-                          setSelected(n.id)
+                          setMessage(n.id)
                         }
-                      : n.release_url && native
+                      : /^Account warning\. /i.test(n.details)
                         ? (event) => {
                             event.preventDefault()
-                            import('@capacitor/browser').then(({ Browser }) =>
-                              Browser.open({ url: n.release_url }),
-                            )
+                            setSelected(n.id)
                           }
-                        : undefined
+                        : n.release_url && native
+                          ? (event) => {
+                              event.preventDefault()
+                              import('@capacitor/browser').then(({ Browser }) =>
+                                Browser.open({ url: n.release_url }),
+                              )
+                            }
+                          : undefined
                   }
                   to={
-                    /^Account warning\. /i.test(n.details)
-                      ? '/notifications?notice=' + n.id
-                      : /^https:\/\/github\.com\/OPszyszo\/Cloudder\/releases\/tag\/[^\s]+$/.test(
-                            n.release_url || '',
-                          )
-                        ? n.release_url
-                        : n.post_id
-                          ? '/post/' + n.post_id
-                          : n.user
-                            ? '/@' + n.user.username
-                            : /sign-in|Security alert:/i.test(n.details)
-                              ? '/settings/security'
-                              : /^Your post was /i.test(n.details)
-                                ? '/pending'
-                                : '/settings/account'
+                    n.admin_message_id
+                      ? '/notifications?message=' + n.id
+                      : /^Account warning\. /i.test(n.details)
+                        ? '/notifications?notice=' + n.id
+                        : /^https:\/\/github\.com\/OPszyszo\/Cloudder\/releases\/tag\/[^\s]+$/.test(
+                              n.release_url || '',
+                            )
+                          ? n.release_url
+                          : n.post_id
+                            ? '/post/' + n.post_id
+                            : n.user
+                              ? '/@' + n.user.username
+                              : /sign-in|Security alert:/i.test(n.details)
+                                ? '/settings/security'
+                                : /^Your post was /i.test(n.details)
+                                  ? '/pending'
+                                  : '/settings/account'
                   }
                 >
                   {n.user ? (
@@ -121,6 +132,9 @@ export default function Notifications() {
                     <img src="/cloud.png" width="42" alt="Cloudder" />
                   )}
                   <div>
+                    {n.admin_message_id && (
+                      <small className="system-message-label">System notification · Cloudder team</small>
+                    )}
                     {n.user && <Name user={n.user} compact />} {n.details}
                     <small>{stamp(n.created_at)}</small>
                   </div>
@@ -137,10 +151,20 @@ export default function Notifications() {
           </section>
         )}
       </Result>
-      {noticeId && (
+      {!messageId && noticeId && (
         <AccountNotice
           id={noticeId}
           close={() => {
+            setSelected(null)
+            setParams({}, { replace: true })
+          }}
+        />
+      )}
+      {messageId && (
+        <SystemMessage
+          id={messageId}
+          close={() => {
+            setMessage(null)
             setSelected(null)
             setParams({}, { replace: true })
           }}

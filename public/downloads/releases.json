@@ -5,18 +5,20 @@
     "bytes": 2288509,
     "sha256": "363834e6fdb10ae8a0dbafcbea4ce89b2cc2010d4075570a5c071845d1a21f00",
     "notes": [
-      "Closing with X keeps Cloudder in the notification area and shows a background notice.",
-      "Reopen Cloudder from its tray icon, or choose Exit to close it completely.",
-      "Followed hashtags and suggestions now sit beside your feed on wide screens."
+      "Custom system messages from the Cloudder team now open directly in Notifications.",
+      "Updated account setup, settings, profile QR sharing and warning details.",
+      "Windows 1.1.4 includes tray operation and a Discord timer measured from app startup."
     ]
   },
   "android": {
     "file": "Cloudder-Android.apk",
     "version": "1.1.4",
-    "bytes": 5131057,
-    "sha256": "24a409fc7f8b4b34f997e6982a5361c6a215d035aab4a69dd5fbbe2e32d62195",
+    "bytes": 5133225,
+    "sha256": "d918feb1fcdaf9d0a58eb3fa21f187d3b303160d280a880bc67de8fc0123f76a",
     "notes": [
-      "Verified stays beside the display name, including for accounts with more than three badges."
+      "Custom system notifications for one person or the whole active community.",
+      "Profile setup, QR sharing, scheduled posts and feedback in Settings.",
+      "Updated warning screens, profile-only pins and grouped active sessions."
     ]
   }
 }

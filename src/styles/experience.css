@@ -5,6 +5,86 @@
   align-items: start;
   min-width: 0;
 }
+.message-audience {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 0;
+  min-width: 0;
+}
+.message-audience legend {
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.message-audience .check {
+  gap: 8px;
+}
+.message-audience input {
+  width: auto;
+}
+.message-audience-note,
+.selected-recipient,
+.system-message-preview {
+  padding: 17px;
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+  background: var(--page);
+}
+.recipient-results {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.recipient-results > .row,
+.recipient-results > p {
+  padding: 12px 15px;
+  gap: 12px;
+}
+.recipient-results > .row + .row {
+  border-top: 1px solid var(--rule);
+}
+.admin-messages form > .primary,
+.message-history > .outline {
+  align-self: flex-start;
+}
+.message-history .body-text {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.system-message {
+  padding-top: 22px;
+  gap: 22px;
+}
+.system-message h3 {
+  font-size: 23px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.system-message > .body-text {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.system-message > .primary {
+  align-self: flex-end;
+}
+.system-message-source small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 12px;
+}
+.notification .system-message-label {
+  font-size: 11px;
+  color: var(--blue);
+  font-weight: 650;
+  margin: 0 0 4px;
+}
 .profile-handle {
   gap: 7px;
   color: var(--muted);

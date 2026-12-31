@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   Upload,
   Trash2,
+  Megaphone,
 } from 'lucide-react'
 import { Brand, ErrorText, Field, Result, Submit, Pager } from '../components/Base'
 import { Badge, Person } from '../components/People'
@@ -27,6 +28,7 @@ import { accepts, prepare, upload, cleanup } from '../services/images'
 import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
 import AdminFeatures from '../components/AdminFeatures'
+import AdminMessages from '../components/AdminMessages'
 const sections = {
   dashboard: LayoutDashboard,
   users: Users,
@@ -43,6 +45,7 @@ const sections = {
   feedback: MessagesSquare,
   'whats-new': FileText,
   security: Shield,
+  notifications: Megaphone,
 }
 const title = (name) =>
   ({
@@ -52,6 +55,7 @@ const title = (name) =>
     feedback: 'Feedback',
     'whats-new': 'What’s New',
     security: 'Security Events',
+    notifications: 'System Notifications',
   })[name] ||
   (name === 'maintenance'
     ? 'Maintenance Mode'
@@ -88,7 +92,9 @@ export default function Admin() {
             <p>Cloudder administration</p>
             <h1>{title(section)}</h1>
           </div>
-          {['automod', 'domains', 'queue', 'feedback', 'whats-new', 'security'].includes(section) ? (
+          {section === 'notifications' ? (
+            <AdminMessages />
+          ) : ['automod', 'domains', 'queue', 'feedback', 'whats-new', 'security'].includes(section) ? (
             <AdminFeatures section={section} />
           ) : ['users', 'roles', 'comments', 'posts', 'reports'].includes(section) ? (
             <Management section={section} />
@@ -213,6 +219,15 @@ function Record({ item, section, refresh, badge }) {
             <>
               <ModerationActions user={item} refresh={refresh} />
               <DeleteAccount user={item} refresh={refresh} />
+              {!item.banned && (
+                <Link
+                  className="outline"
+                  to={'/admin/notifications?user=' + encodeURIComponent(item.username)}
+                >
+                  <Megaphone size={16} />
+                  Send notification
+                </Link>
+              )}
             </>
           )}
           {!!item.flags && <small className="danger">{item.flags} flagged attempts in 24 hours</small>}

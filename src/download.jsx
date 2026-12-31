@@ -250,6 +250,10 @@ function Downloads() {
                 'Yes. Sign in with the same Cloudder account on Windows, Android and the web. Your profile, posts and follows stay with you.',
               ],
               [
+                'What happens when I close the Windows window?',
+                'The X button keeps Cloudder running in the notification area and sends a background notice. Click its tray icon to reopen it, or right-click the icon and choose Exit to close Cloudder completely.',
+              ],
+              [
                 'Why does sign-in open my browser?',
                 'Google and Discord open their sign-in page in your browser. Start from the Cloudder app and accept the prompt to return to Cloudder after signing in.',
               ],

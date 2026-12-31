@@ -1,4 +1,4 @@
-#define AppVersion "1.1.2"
+#define AppVersion "1.1.3"
 [Setup]
 AppId={{5BF246F8-A29A-4C4A-AC82-6236AB76CCDC}
 AppName=Cloudder

@@ -25,6 +25,7 @@ HWND mainWindow;
 bool bridgeReady=false, sharing=true;
 bool backgroundNotifications=false;
 NOTIFYICONDATAW tray{};
+UINT taskbarCreated=0;
 enum NativeCommand : UINT {
     CommandHome=0x1000, CommandDownloads=0x1010, CommandSharing=0x1020,
     CommandNotices=0x1030, CommandOpen=0x1040, CommandExit=0x1050
@@ -32,9 +33,28 @@ enum NativeCommand : UINT {
 
 void RestoreWindow() {
     Shell_NotifyIconW(NIM_DELETE,&tray);
+    tray={};
     if(controller) controller->put_IsVisible(TRUE);
     ShowWindow(mainWindow,SW_RESTORE);
     SetForegroundWindow(mainWindow);
+}
+bool AddTrayIcon() {
+    if(tray.hWnd) Shell_NotifyIconW(NIM_DELETE,&tray);
+    tray={sizeof(NOTIFYICONDATAW)};tray.hWnd=mainWindow;tray.uID=1;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
+    tray.uCallbackMessage=WM_APP+1;tray.hIcon=LoadIcon(GetModuleHandle(nullptr),MAKEINTRESOURCE(1));
+    wcscpy_s(tray.szTip,L"Cloudder is running in the background");
+    if(Shell_NotifyIconW(NIM_ADD,&tray)) return true;
+    tray={};return false;
+}
+void HideToTray() {
+    if(!AddTrayIcon()) { RestoreWindow();return; }
+    ShowWindow(mainWindow,SW_HIDE);
+    if(controller) controller->put_IsVisible(FALSE);
+    tray.uFlags=NIF_INFO;
+    wcscpy_s(tray.szInfoTitle,L"Cloudder is still running");
+    wcscpy_s(tray.szInfo,L"Cloudder is running in the background. Open it from the notification area, or right-click its icon and choose Exit to close it.");
+    tray.dwInfoFlags=NIIF_INFO;
+    Shell_NotifyIconW(NIM_MODIFY,&tray);
 }
 bool NotificationsAvailable() {
     PWSTR programs=nullptr;
@@ -162,7 +182,6 @@ void InitializeWebView() {
                         if(!pendingLink.empty()) { auto link=pendingLink; pendingLink.clear(); DeliverLink(link); }
                     } else if(data.value("type","")=="notifications" && data.contains("enabled") && data["enabled"].is_boolean()) {
                         backgroundNotifications=data["enabled"].get<bool>() && NotificationsAvailable();
-                        if(!backgroundNotifications && !IsWindowVisible(mainWindow)) RestoreWindow();
                     } else if(data.value("type","")=="notify" && data.contains("id") && data["id"].is_string()) {
                         NativeNotification(data["id"].get<std::string>());
                     } else if(data.value("type","")=="sign-in" && data.contains("url") && data["url"].is_string()) {
@@ -182,7 +201,7 @@ void InitializeWebView() {
                 }).Get(),&token);
                 std::wstring bridgeScript=LR"JS(
                   if(location.origin==='https://cloudder.vercel.app' && window===window.top) {
-                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.2',
+                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.3',
                       openSignIn:async url=>chrome.webview.postMessage(JSON.stringify({type:'sign-in',url})),
                       notificationsAvailable:__NOTIFICATIONS_AVAILABLE__,
                       setNotificationsEnabled:async enabled=>chrome.webview.postMessage(JSON.stringify({type:'notifications',enabled:!!enabled})),
@@ -211,17 +230,19 @@ void InitializeWebView() {
     if(FAILED(result)) { MessageBoxW(mainWindow,L"Microsoft Edge WebView2 Runtime is required to open Cloudder.",L"Cloudder",MB_OK); DestroyWindow(mainWindow); }
 }
 LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) {
+    if(taskbarCreated && message==taskbarCreated && !IsWindowVisible(hwnd)) {
+        if(!AddTrayIcon()) RestoreWindow();
+        return 0;
+    }
     switch(message) {
+    case WM_QUERYENDSESSION: return TRUE;
+    case WM_ENDSESSION:
+        if(wParam) DestroyWindow(hwnd);
+        return 0;
     case WM_CLOSE:
-        if(backgroundNotifications) {
-            tray={sizeof(NOTIFYICONDATAW)};tray.hWnd=hwnd;tray.uID=1;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
-            tray.uCallbackMessage=WM_APP+1;tray.hIcon=LoadIcon(GetModuleHandle(nullptr),MAKEINTRESOURCE(1));
-            wcscpy_s(tray.szTip,L"Cloudder is running for notifications");
-            if(Shell_NotifyIconW(NIM_ADD,&tray)) { ShowWindow(hwnd,SW_HIDE); if(controller)controller->put_IsVisible(FALSE);return 0; }
-        }
-        DestroyWindow(hwnd);return 0;
+        HideToTray();return 0;
     case WM_APP+1:
-        if(lParam==WM_LBUTTONDBLCLK) RestoreWindow();
+        if(lParam==WM_LBUTTONUP || lParam==WM_LBUTTONDBLCLK || lParam==NIN_BALLOONUSERCLICK) RestoreWindow();
         else if(lParam==WM_RBUTTONUP) {
             HMENU popup=CreatePopupMenu();
             AppendMenuW(popup,MF_STRING,CommandOpen,L"Open Cloudder");
@@ -291,7 +312,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
         HWND existing=FindWindowW(L"CloudderDesktop",nullptr);
         if(existing) {
             if(!pendingLink.empty()) { COPYDATASTRUCT data{1,static_cast<DWORD>((pendingLink.size()+1)*sizeof(wchar_t)),pendingLink.data()}; DWORD_PTR response; SendMessageTimeoutW(existing,WM_COPYDATA,0,reinterpret_cast<LPARAM>(&data),SMTO_ABORTIFHUNG,3000,&response); }
-            ShowWindow(existing,SW_RESTORE); SetForegroundWindow(existing);
+            SendMessageW(existing,WM_COMMAND,CommandOpen,0);
         }
         CloseHandle(mutex); CoUninitialize(); return 0;
     }
@@ -306,6 +327,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
     }
     presence=std::make_unique<Presence>((dataFolder/L"discord-status.txt").wstring());
     sharing=!std::filesystem::exists(dataFolder/L"presence-off");
+    taskbarCreated=RegisterWindowMessageW(L"TaskbarCreated");
     WNDCLASSW cls{}; cls.lpfnWndProc=WindowProc; cls.hInstance=instance; cls.lpszClassName=L"CloudderDesktop";
     cls.hIcon=LoadIcon(instance,MAKEINTRESOURCE(1)); cls.hCursor=LoadCursor(nullptr,IDC_ARROW); cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     RegisterClassW(&cls);

@@ -38,7 +38,7 @@ export default function Social() {
   if (me.admin || me.moderator) links.push(['/admin', me.admin ? 'Admin' : 'Reports', ShieldCheck])
   return (
     <div className="app-bg">
-      <div className="shell">
+      <div className={['/home', '/discover'].includes(pathname) ? 'shell discovery-shell' : 'shell'}>
         <aside className="side">
           <Brand />
           <nav>

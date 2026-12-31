@@ -289,6 +289,31 @@ try {
   await page.locator('[name=password]').fill('test-only-password')
   await button('Sign in').click()
   await text('You’re all caught up')
+  const discovery = page.getByRole('complementary', { name: 'Discover your community' })
+  await discovery.getByRole('heading', { name: 'Followed hashtags', exact: true }).waitFor()
+  await discovery.getByRole('heading', { name: 'Suggested for you', exact: true }).waitFor()
+  for (const width of [1920, 1320, 1180, 1024, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    const feedBox = await page.locator('.feed-main').boundingBox()
+    const sideBox = await discovery.boundingBox()
+    assert(feedBox && sideBox, 'Feed and discovery panels must be available at ' + width)
+    if (width >= 1120)
+      assert(
+        sideBox.x >= feedBox.x + feedBox.width,
+        'Discovery panels must be to the right of the feed at ' + width,
+      )
+    else
+      assert(
+        sideBox.y >= feedBox.y + feedBox.height,
+        'Discovery panels must stack below the feed at ' + width,
+      )
+    assert(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'Home overflows at ' + width,
+    )
+    if (width === 1320 || width === 390) await shot('home-discovery-' + width)
+  }
+  await page.setViewportSize({ width: 1320, height: 870 })
   await shot('home')
   await button('Create post').click()
   await page.locator('textarea').fill('Local test #sample')

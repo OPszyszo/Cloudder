@@ -4,7 +4,7 @@
 
 Powiadomienia w aplikacji używają istniejącej tabeli Supabase: lista, licznik nieprzeczytanych, przejście do treści i oznaczanie jako przeczytane.
 
-W zainstalowanej wersji Windows przycisk **Settings → Notifications → Enable on this device** włącza natywne toasty Windows. Aplikacja korzysta z Windows.UI.Notifications i swojego skrótu z AppUserModelID, a nowe zdarzenia odbiera przez Supabase Realtime. Po zamknięciu okna działa w zasobniku. **Exit** kończy proces i odbieranie zdarzeń. Nie trzeba tworzyć projektu Firebase ani VAPID dla tego kanału. Windows może blokować wyświetlanie w ustawieniach systemowych albo trybie Nie przeszkadzać.
+W zainstalowanej wersji Windows przycisk **Settings → Notifications → Enable on this device** włącza natywne toasty Windows. Aplikacja korzysta z Windows.UI.Notifications i swojego skrótu z AppUserModelID, a nowe zdarzenia odbiera przez Supabase Realtime. **X** zawsze chowa okno do zasobnika i zleca powiadomienie o działaniu w tle, niezależnie od przełącznika powiadomień o aktywności. Kliknięcie ikony przywraca okno; **Exit** z jej menu kończy proces i odbieranie zdarzeń. Nie trzeba tworzyć projektu Firebase ani VAPID dla tego kanału. Windows może blokować wyświetlanie w ustawieniach systemowych albo trybie Nie przeszkadzać.
 
 ## Firebase — Android
 

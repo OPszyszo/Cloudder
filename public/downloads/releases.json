@@ -1,18 +1,22 @@
 {
   "windows": {
     "file": "Cloudder-Setup-x64.exe",
-    "version": "1.1.2",
-    "bytes": 2288402,
-    "sha256": "15499a07a0f0fba394c7bfbbd496521ae271a0b32d329098a071c1d74eef628d",
+    "version": "1.1.3",
+    "bytes": 2288490,
+    "sha256": "165373644a6aeb60c39e640abda9ecc08113b5761b3bad06b800ff04e678d42a",
     "notes": [
-      "Discord activity now shows the time since you opened Cloudder.",
-      "A cleaner Windows window, with controls in the title-bar menu."
+      "Closing with X keeps Cloudder in the notification area and shows a background notice.",
+      "Reopen Cloudder from its tray icon, or choose Exit to close it completely.",
+      "Followed hashtags and suggestions now sit beside your feed on wide screens."
     ]
   },
   "android": {
     "file": "Cloudder-Android.apk",
-    "version": "1.1.1",
-    "bytes": 6291448,
-    "sha256": "2e9e12271b356637a179b27dd4b7d2bb1e0d7bb03cf3af317f5e9cad996bf013"
+    "version": "1.1.3",
+    "bytes": 6294603,
+    "sha256": "4c34cbb8299df362826a035cd5462c37e3474bfe6fabd37805378cf12485769f",
+    "notes": [
+      "Followed hashtags and suggestions are available below your feed on smaller screens."
+    ]
   }
 }

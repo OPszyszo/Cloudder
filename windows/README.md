@@ -16,7 +16,9 @@ The script downloads pinned WebView2 headers and the nlohmann/json header and ve
 
 ## Windows notifications
 
-After installing, use **Settings → Notifications → Enable on this device**. Cloudder uses Windows.UI.Notifications with its registered AppUserModelID and protocol activation. Closing the window keeps the app in the notification area while this feature is enabled. **Exit** stops it completely. New events arrive through Supabase Realtime, without notification polling. Windows notification settings and Do Not Disturb still apply.
+Closing the window with **X** keeps Cloudder running in the Windows notification area, including when activity notifications are disabled. It requests a system notification explaining how to reopen or quit. Click the Cloudder tray icon to reopen, or right-click it and choose **Exit** to stop the app completely. Starting Cloudder again also restores its existing window. The icon is restored if Explorer restarts; if the notification area is unavailable, the app stays visible.
+
+After installing, use **Settings → Notifications → Enable on this device** to enable activity toasts independently of closing to the tray. Cloudder uses Windows.UI.Notifications with its registered AppUserModelID and protocol activation. New events arrive through Supabase Realtime, without notification polling. Windows notification settings and Do Not Disturb still apply to system notifications.
 
 The installed EXE accepts `--test-notification` for a single native test notification; exit code 0 means Windows accepted the request. This does not prove that the operating system displayed a banner. Diagnostic API errors are written to the app's local notification-status.txt. Browser Web Push and Android FCM configuration are documented in [notifications](../docs/notifications.md).
 
@@ -26,7 +28,7 @@ The standard build connects to the running Discord desktop app through local IPC
 
 The window has no extra menu bar. Press **Alt + Space** or right-click its title bar for **Share activity on Discord**, Home, Downloads, third-party notices, and Exit. The notification-area menu also offers the sharing switch when the app is running there.
 
-The Windows build includes a CTest integration check using an isolated named pipe, leaving the real Discord client untouched. Run `ctest --test-dir windows/build -C Release --output-on-failure` to check session timing, repeated updates, sharing toggles, fresh launches, and clearing on shutdown.
+The Windows build includes CTest checks using an isolated named pipe and an invisible test window with a simulated notification-area API. Run `ctest --test-dir windows/build -C Release --output-on-failure` to check presence session timing and the real close/reopen/exit window handlers, including Explorer recovery and tray failure. These tests leave the real Discord client and tray untouched.
 
 If an authorized Discord Social SDK C++ package is placed under `windows/sdk/discord_social_sdk`, CMake uses the supplied `discordpp.h` implementation instead. That build also needs its `discord_partner_sdk.dll` beside the EXE; distribute both files together. The SDK is not included in the repository.
 

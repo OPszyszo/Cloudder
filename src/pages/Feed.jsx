@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Compass, Hash, ImagePlus, Search, Send, X } from 'lucide-react'
 import { ErrorText, Pager, Result, Submit } from '../components/Base'
@@ -10,10 +10,22 @@ import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
 import { Suggestions, FollowedHashtags, HashtagFollow } from '../components/Discovery'
 
+function DiscoveryLayout({ children }) {
+  return (
+    <div className="discovery-layout">
+      <div className="feed-main">{children}</div>
+      <aside className="discovery-side" aria-label="Discover your community">
+        <FollowedHashtags />
+        <Suggestions />
+      </aside>
+    </div>
+  )
+}
+
 export function Home({ create }) {
   const { me } = useApp()
   return (
-    <>
+    <DiscoveryLayout>
       <div className="heading">
         <h1>Home</h1>
         <p>Following · Newest first</p>
@@ -24,7 +36,7 @@ export function Home({ create }) {
         <ImagePlus />
       </button>
       <Feed section="following" />
-    </>
+    </DiscoveryLayout>
   )
 }
 export function Feed({ section, filters }) {
@@ -100,17 +112,12 @@ export function Explore({ discover = false }) {
     q = useDelay(text.trim()),
     filters = { q, category, order, format, discover }
   const section = tab === 'posts' ? (discover ? 'discover' : 'search') : tab
+  const Layout = discover ? DiscoveryLayout : Fragment
   return (
-    <>
+    <Layout>
       <div className="heading">
         <h1>{discover ? 'Discover' : 'Search'}</h1>
       </div>
-      {discover && (
-        <>
-          <Suggestions />
-          <FollowedHashtags />
-        </>
-      )}
       {!discover && /^#[a-z0-9_]{1,64}$/i.test(q) && (
         <HashtagFollow key={q.toLowerCase()} tag={q.slice(1).toLowerCase()} />
       )}
@@ -172,7 +179,7 @@ export function Explore({ discover = false }) {
       ) : (
         <Feed key={section + JSON.stringify(filters)} section={section} filters={filters} />
       )}
-    </>
+    </Layout>
   )
 }
 export function Detail() {

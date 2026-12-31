@@ -28,7 +28,7 @@ The web source is at the repository root. In the existing Vercel project keep **
 
 ## Cloudder 1.1
 
-Admins can delete non-admin accounts with server-side authorization and an explicit confirmation. Suspended accounts see a dedicated notice. Profiles offer compact badge menus and lightweight, cursor-paginated follower lists. Users can pin one post, follow hashtags, dismiss suggested users, filter hidden words, and inspect or revoke their actual Auth sessions. Session metadata writes are throttled to once per three minutes and stop while hidden.
+Admins can delete non-admin accounts with server-side authorization and an explicit confirmation. Suspended accounts see a dedicated notice. Profiles offer compact badge menus and lightweight, cursor-paginated follower lists. Users can pin one post, follow hashtags, dismiss suggested users, filter hidden words, and inspect or revoke their actual Auth sessions. Home and Discover place followed hashtags and suggestions beside the feed on wide screens and below it on smaller screens. Session metadata writes are throttled to once per three minutes and stop while hidden.
 
 Windows and Android also show deleted-account notices and check for newer stable GitHub Releases. Checks run at startup and at most hourly while the app runs (Android resumes checks in the foreground). A shared 15-minute server cache limits GitHub requests, and each release creates at most one notification per account. Version tags such as v1.2.0 are required.
 

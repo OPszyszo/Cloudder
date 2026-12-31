@@ -155,6 +155,85 @@
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
+.discovery-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.feed-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  width: 100%;
+}
+.discovery-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-width: 0;
+}
+.discovery-side .cell {
+  padding: 20px;
+}
+.discovery-side h2 {
+  font-size: 18px;
+}
+.discovery-side small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.discovery-side .person {
+  min-width: 0;
+}
+.discovery-side .person .name-line {
+  overflow-wrap: anywhere;
+}
+.discovery-side .suggestions .cell > .row:last-child {
+  margin-left: auto;
+}
+.discovery-side .suggestions .outline,
+.discovery-side .suggestions .primary {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.discovery-side .pager {
+  padding: 12px 0 0;
+}
+@media (min-width: 1120px) {
+  .shell.discovery-shell {
+    max-width: 1440px;
+    grid-template-columns: 220px minmax(0, 996px);
+    gap: clamp(28px, 4vw, 56px);
+    padding-inline: 28px;
+  }
+  .discovery-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 688px) 284px;
+    gap: 24px;
+    align-items: start;
+  }
+  .discovery-side {
+    grid-template-columns: minmax(0, 1fr);
+    position: sticky;
+    top: 38px;
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 620px) {
+  .discovery-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feed-main {
+    gap: 14px;
+  }
+}
 .heading p {
   font-size: 0.92rem;
 }

@@ -20,7 +20,7 @@ The previous distributed apps are **v1.1.4**. This update changes the website an
 
 ## Migration and worker
 
-Apply only **20261231205241_complete_feature_update.sql**, after comparing existing migration history. Accounts, posts, media, badges and settings are preserved; old posts default to published. New tables are in the private schema, RLS enabled, with no direct client grants. RPC identity comes from the JWT and is checked against a live Auth session. Internal helpers/workers are not client-executable. New lists use 13-row keyset pages (12 displayed). Reviews reference original posts rather than duplicating content.
+Apply **20261231205241_complete_feature_update.sql**, then **20261231205840_ignore_numeric_dates_in_link_detection.sql**, after comparing existing migration history. The second migration keeps dates/version numbers as ordinary text. Accounts, posts, media, badges and settings are preserved; old posts default to published. New tables are in the private schema, RLS enabled, with no direct client grants. RPC identity comes from the JWT and is checked against a live Auth session. Internal helpers/workers are not client-executable. New lists use 13-row keyset pages (12 displayed). Reviews reference original posts rather than duplicating content.
 
 Hosted pg_cron schedules one bounded SQL job, **cloudder-maintain-12**, every minute. It locks up to 20 due posts using SKIP LOCKED. Repeated ticks cannot republish the same post. Failures retry after five minutes, up to three attempts, then appear as Failed; editing resets the attempts. Suspended/deactivated/deleting authors are skipped. Overdue schedules resume after access returns. Trends refresh at most every 15 minutes. Security events expire after 30 days.
 

@@ -110,6 +110,8 @@ sa uuid:=gen_random_uuid();sb uuid:=gen_random_uuid();sm uuid:=gen_random_uuid()
  x:=public.read_data('whats_new');assert x->0->>'version'='7.15','Numeric version ordering';
  assert jsonb_array_length(public.read_data('whats_new',jsonb_build_object('before_time',x->12->>'published_on','before_version',x->12->'sort_version','before_id',x->12->>'id')))=4,'Cursor page size';
  assert private.content_policy('https://xn--bcher-kva.xn--p1ai/path')->>'state'='pending','Punycode IDN supported';
+ assert private.content_policy('Version 1.12.20 released on 31.12.2026.')->>'state'='published','Dates and version numbers are ordinary text';
+ assert private.content_policy('See xn--bcher-kva.xn--p1ai/path')->>'state'='pending','Bare punycode host detected';
  begin perform private.content_policy('https://bücher.de/path');assert false,'Ambiguous IDN allowed';exception when raise_exception then null;end;
 end $$;
 rollback;

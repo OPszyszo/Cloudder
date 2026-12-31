@@ -17,6 +17,7 @@ import {
 import { Brand, ErrorText, Field, Result, Submit, Pager } from '../components/Base'
 import { Badge, Person } from '../components/People'
 import ModerationActions from '../components/Moderation'
+import DeleteAccount from '../components/DeleteAccount'
 import { Gallery } from '../components/Post'
 import { localDate, stamp } from '../utils/dates'
 import { Preview } from '../components/Composer'
@@ -191,7 +192,12 @@ function Record({ item, section, refresh, badge }) {
       {item.username ? (
         <>
           <Person user={item} />
-          {section === 'users' && <ModerationActions user={item} refresh={refresh} />}
+          {section === 'users' && (
+            <>
+              <ModerationActions user={item} refresh={refresh} />
+              <DeleteAccount user={item} refresh={refresh} />
+            </>
+          )}
           {!!item.flags && <small className="danger">{item.flags} flagged attempts in 24 hours</small>}
           <div className="row wrap">
             {section === 'roles' ? (

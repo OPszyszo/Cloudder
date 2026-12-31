@@ -17,5 +17,7 @@ key.properties
 delivery/
 .vercel/
 .DS_Store
+google-services.json
+*service-account*.json
 
 !public/downloads/*.apk

@@ -1,14 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect } from 'react'
-import {
-  ArrowDownToLine,
-  ArrowRight,
-  Monitor,
-  Smartphone,
-  BadgeCheck,
-  Globe,
-  ChevronDown,
-} from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, Monitor, Smartphone, BadgeCheck, Globe } from 'lucide-react'
 import { ThemeButton } from './components/Base'
 import { Context } from './hooks/useData'
 import './styles/base.css'
@@ -75,8 +67,8 @@ function Downloads() {
                 caption: 'Make yourself at home.',
                 body: 'Your Cloudder, in a dedicated desktop window. The familiar design, with Discord Rich Presence built in.',
                 requirements: 'Windows 10 or 11 · 64-bit',
-                file: 'Cloudder-Windows-x64.exe',
-                hint: 'Portable app · No installation needed',
+                file: 'Cloudder-Setup-x64.exe',
+                hint: 'Windows installer · Includes uninstaller',
               },
               {
                 key: 'android',
@@ -113,19 +105,7 @@ function Downloads() {
                   {hint}
                   {release?.[key] && <> · {(release[key].bytes / 1048576).toFixed(1)} MB</>}
                 </small>
-                {release?.[key] && (
-                  <details>
-                    <summary>
-                      File information
-                      <ChevronDown size={14} />
-                    </summary>
-                    <div className="file-details">
-                      <span>Version {release[key].version}</span>
-                      <span>SHA-256</span>
-                      <code>{release[key].sha256}</code>
-                    </div>
-                  </details>
-                )}
+                {release?.[key] && <small>Version {release[key].version}</small>}
               </section>
             ))}
           </div>
@@ -138,9 +118,11 @@ function Downloads() {
             <div>
               <h3>On Windows</h3>
               <p>
-                Save and open Cloudder.exe. It uses Microsoft Edge WebView2, included on most Windows
-                PCs. If it is missing, the app offers Microsoft's official download page. This build is
-                unsigned, so Windows may ask you to confirm the publisher.
+                Open Cloudder-Setup-x64.exe and follow the installer. It creates a Start menu shortcut
+                and adds Cloudder to Windows Installed apps, where you can uninstall it. It uses
+                Microsoft Edge WebView2, included on most Windows PCs. If it is missing, the app offers
+                Microsoft's official download page. This build is unsigned, so Windows may ask you to
+                confirm the publisher.
               </p>
             </div>
             <div>

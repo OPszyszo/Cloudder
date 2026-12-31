@@ -27,6 +27,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     await pg.exec(readFileSync('tests/backend.sql', 'utf8'))
     await pg.exec(readFileSync('tests/moderation.sql', 'utf8'))
+    await pg.exec(readFileSync('tests/social.sql', 'utf8'))
+    await pg.exec(readFileSync('tests/releases.sql', 'utf8'))
     const unfiltered = await pg.query(
       `select count(*) n from regexp_matches(pg_get_functiondef('private.perform_action(text,jsonb)'::regprocedure), 'update (public|private)[.][a-z_]+ set ([^;]+);','gi') v where v[2] !~* ' where '`,
     )

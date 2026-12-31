@@ -5,7 +5,8 @@ import { stamp } from '../utils/dates'
 import { ErrorText, Pager, Result } from '../components/Base'
 import { useApp, useTask } from '../hooks/useData'
 import { usePage } from '../hooks/usePage'
-import { action } from '../services/api'
+import { action, native } from '../services/api'
+import ContentFilter from '../components/ContentFilter'
 export default function Notifications() {
   const { refreshMe } = useApp(),
     task = useTask(),
@@ -69,23 +70,45 @@ export default function Notifications() {
               </button>
             )}
             {notes.items.map((n) => (
-              <Link
-                className={'row cell notification' + (n.seen ? '' : ' unread')}
-                key={n.id}
-                to={
-                  n.post_id
-                    ? '/post/' + n.post_id
-                    : n.user
-                      ? '/@' + n.user.username
-                      : '/settings/account'
-                }
-              >
-                {n.user ? <Avatar user={n.user} /> : <img src="/cloud.png" width="42" alt="Cloudder" />}
-                <div>
-                  {n.user && <Name user={n.user} compact />} {n.details}
-                  <small>{stamp(n.created_at)}</small>
-                </div>
-              </Link>
+              <ContentFilter key={n.id} text={n.details} type="notifications">
+                <Link
+                  className={'row cell notification' + (n.seen ? '' : ' unread')}
+                  key={n.id}
+                  target={n.release_url ? '_blank' : undefined}
+                  rel={n.release_url ? 'noreferrer' : undefined}
+                  onClick={
+                    n.release_url && native
+                      ? (event) => {
+                          event.preventDefault()
+                          import('@capacitor/browser').then(({ Browser }) =>
+                            Browser.open({ url: n.release_url }),
+                          )
+                        }
+                      : undefined
+                  }
+                  to={
+                    /^https:\/\/github\.com\/OPszyszo\/Cloudder\/releases\/tag\/[^\s]+$/.test(
+                      n.release_url || '',
+                    )
+                      ? n.release_url
+                      : n.post_id
+                        ? '/post/' + n.post_id
+                        : n.user
+                          ? '/@' + n.user.username
+                          : '/settings/account'
+                  }
+                >
+                  {n.user ? (
+                    <Avatar user={n.user} />
+                  ) : (
+                    <img src="/cloud.png" width="42" alt="Cloudder" />
+                  )}
+                  <div>
+                    {n.user && <Name user={n.user} compact />} {n.details}
+                    <small>{stamp(n.created_at)}</small>
+                  </div>
+                </Link>
+              </ContentFilter>
             ))}
             {!notes.items.length && (
               <div className="empty">

@@ -8,6 +8,7 @@ import { categories } from '../components/Composer'
 import { action } from '../services/api'
 import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
+import { Suggestions, FollowedHashtags, HashtagFollow } from '../components/Discovery'
 
 export function Home({ create }) {
   const { me } = useApp()
@@ -104,6 +105,15 @@ export function Explore({ discover = false }) {
       <div className="heading">
         <h1>{discover ? 'Discover' : 'Search'}</h1>
       </div>
+      {discover && (
+        <>
+          <Suggestions />
+          <FollowedHashtags />
+        </>
+      )}
+      {!discover && /^#[a-z0-9_]{1,64}$/i.test(q) && (
+        <HashtagFollow key={q.toLowerCase()} tag={q.slice(1).toLowerCase()} />
+      )}
       {!discover && (
         <div className="input">
           <Search />

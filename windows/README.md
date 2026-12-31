@@ -1,16 +1,24 @@
 # Cloudder for Windows
 
-The portable x64 app uses C++20 and Microsoft Edge WebView2 to display `https://cloudder.vercel.app/home`. The website supplies the shared Cloudder interface. WebView2 stores the desktop session in the user's local application data. OAuth consent opens in the system browser and returns through `cloudder://auth`.
+The x64 app uses C++20 and Microsoft Edge WebView2 to display `https://cloudder.vercel.app/home`. The website supplies the shared Cloudder interface. WebView2 stores the desktop session in the user's local application data. OAuth consent opens in the system browser and returns through `cloudder://auth`.
+
+The download is a per-user Windows installer: it adds Cloudder to Installed apps, creates a Start menu shortcut and optional desktop shortcut, registers the callback protocol, and provides an uninstaller. It does not require administrator rights. WebView2 Runtime must be present; if it is missing, the app offers Microsoft's official download page.
 
 ## Build
 
-Install Visual Studio Build Tools with Desktop development with C++, CMake, and the Windows SDK. From the repository root run:
+Install Visual Studio Build Tools with Desktop development with C++, CMake, the Windows SDK, and Inno Setup 6. From the repository root run:
 
 ```powershell
-./windows/build.ps1
+./windows/build.ps1 -Installer
 ```
 
-The script downloads pinned WebView2 headers and the nlohmann/json header and verifies their checksums. The executable is `windows/build/Release/Cloudder.exe`. It is unsigned. Third-party notices are embedded in the executable.
+The script downloads pinned WebView2 headers and the nlohmann/json header and verifies their checksums. The installer is `windows/build/installer/Cloudder-Setup-x64.exe`; the internal application binary is `windows/build/Release/Cloudder.exe`. Both are unsigned. Third-party notices are embedded in the executable and installed alongside it.
+
+## Windows notifications
+
+After installing, use **Settings → Notifications → Enable on this device**. Cloudder uses Windows.UI.Notifications with its registered AppUserModelID and protocol activation. Closing the window keeps the app in the notification area while this feature is enabled. **Exit** stops it completely. New events arrive through Supabase Realtime, without notification polling. Windows notification settings and Do Not Disturb still apply.
+
+The installed EXE accepts `--test-notification` for a single native test notification; exit code 0 means Windows accepted the request. This does not prove that the operating system displayed a banner. Diagnostic API errors are written to the app's local notification-status.txt. Browser Web Push and Android FCM configuration are documented in [notifications](../docs/notifications.md).
 
 ## Discord Rich Presence
 

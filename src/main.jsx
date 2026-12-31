@@ -8,6 +8,9 @@ import { Loading, Result } from './components/Base'
 import { ShieldAlert } from 'lucide-react'
 import { stamp } from './utils/dates'
 import Auth from './pages/Auth'
+import { setupSession } from './services/sessions'
+import { setupNotifications } from './services/notifications'
+import { setupReleaseChecks } from './services/releases'
 const Legal = lazy(() => import('./pages/Legal'))
 import Install from './components/Install'
 import './styles/base.css'
@@ -19,7 +22,8 @@ const publicPaths = ['login', 'register', 'forgot-password', 'verify-email', 're
 function Application() {
   const [session, setSession] = useState(undefined),
     [service, setService] = useState(null),
-    [problem, setProblem] = useState('')
+    [problem, setProblem] = useState(''),
+    [deletedNotice, setDeletedNotice] = useState(false)
   const [theme, setTheme] = useState(localStorage.theme || 'system'),
     [system, setSystem] = useState(matchMedia('(prefers-color-scheme: dark)').matches)
   const [toast, notify] = useState(''),
@@ -35,6 +39,60 @@ function Application() {
     },
     !!session,
   )
+  const hiddenWords = useData(
+    'read_data',
+    { section: 'hidden_words' },
+    !!session && !!me.data && !me.data.banned && !me.data.deleted,
+  )
+  useEffect(() => {
+    if (me.data?.deleted) setDeletedNotice(true)
+  }, [me.data?.deleted])
+  useEffect(() => {
+    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    return setupReleaseChecks(session.user, me.data.notifications, me.refresh)
+  }, [
+    session?.user.id,
+    !!me.data,
+    me.data?.banned,
+    me.data?.deleted,
+    me.data?.notifications?.enabled,
+    me.data?.notifications?.account,
+    me.data?.notifications?.windows_push,
+    me.data?.notifications?.android_push,
+  ])
+  useEffect(() => {
+    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    return setupSession(session)
+  }, [session?.user.id, !!me.data, me.data?.banned, me.data?.deleted])
+  useEffect(() => {
+    if (!session || !me.data || me.data.banned || me.data.deleted) return
+    let canceled = false,
+      dispose
+    setupNotifications(session.user, me.data.notifications, navigate, me.refresh)
+      .then((cleanup) => {
+        if (canceled) cleanup()
+        else dispose = cleanup
+      })
+      .catch(() => {})
+    return () => {
+      canceled = true
+      dispose?.()
+    }
+  }, [
+    session?.user.id,
+    me.data?.banned,
+    me.data?.deleted,
+    me.data?.notifications?.enabled,
+    me.data?.notifications?.windows_push,
+    me.data?.notifications?.android_push,
+    me.data?.notifications?.likes,
+    me.data?.notifications?.reactions,
+    me.data?.notifications?.comments,
+    me.data?.notifications?.followers,
+    me.data?.notifications?.requests,
+    me.data?.notifications?.mentions,
+    me.data?.notifications?.account,
+  ])
   useEffect(() => {
     let live = true,
       waiting = false
@@ -135,7 +193,7 @@ function Application() {
   if (!service || session === undefined || (session && me.loading)) return <Loading />
   const paused = service.active && !me.data?.admin
   const portal = adminPath && !session
-  if (paused && !portal)
+  if (paused && !portal && !deletedNotice && !(session && (me.data?.banned || me.data?.deleted)))
     return (
       <main className="center">
         <img className="cloud" src="/cloud.png" alt="Cloudder" />
@@ -148,11 +206,38 @@ function Application() {
         {adminPath && session && <button onClick={signOut}>Sign out</button>}
       </main>
     )
+  if (deletedNotice || (session && me.data?.deleted))
+    return (
+      <main className="center app-bg suspension-screen">
+        <img className="cloud" src="/cloud.png" alt="Cloudder" />
+        <h1>Account deleted</h1>
+        <section className="panel cell stack moderation-note" role="alert">
+          <ShieldAlert />
+          <p>
+            This Cloudder account has been deleted or is being permanently removed. Its access has ended.
+          </p>
+        </section>
+        <button
+          className="primary"
+          onClick={() =>
+            signOut()
+              .catch(() => {})
+              .then(() => {
+                setDeletedNotice(false)
+                window.location.assign('/login')
+              })
+          }
+        >
+          Return to sign in
+        </button>
+      </main>
+    )
   if (session && me.data?.banned)
     return (
-      <main className="center app-bg">
+      <main className="center app-bg suspension-screen">
         <img className="cloud" src="/cloud.png" alt="Cloudder" />
         <h1>Account suspended</h1>
+        <p>Your Cloudder access is currently restricted.</p>
         <section className="panel cell stack moderation-note" role="alert">
           <div className="row">
             <ShieldAlert />
@@ -223,6 +308,8 @@ function Application() {
         setTheme,
         dark,
         notify,
+        hiddenWords: hiddenWords.data,
+        refreshHiddenWords: hiddenWords.refresh,
         service,
         setService,
       }}

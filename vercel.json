@@ -14,14 +14,14 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         }
       ]
     },
     {
-      "source": "/downloads/Cloudder-Windows-x64.exe",
+      "source": "/downloads/Cloudder-Setup-x64.exe",
       "headers": [
-        { "key": "Content-Disposition", "value": "attachment; filename=Cloudder-Windows-x64.exe" },
+        { "key": "Content-Disposition", "value": "attachment; filename=Cloudder-Setup-x64.exe" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
     },

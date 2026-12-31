@@ -1,4 +1,4 @@
-param([string]$Generator = '')
+param([string]$Generator = '', [switch]$Installer)
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
 $sdk = Join-Path $project 'sdk'
@@ -27,3 +27,14 @@ if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
 & $cmake --build (Join-Path $project 'build') --config Release
 if ($LASTEXITCODE -ne 0) { throw 'Windows build failed.' }
 Write-Output (Join-Path $project 'build/Release/Cloudder.exe')
+if ($Installer) {
+    $compiler = (Get-Command ISCC -ErrorAction SilentlyContinue).Source
+    if (-not $compiler) {
+        $locations = @((Join-Path $env:LOCALAPPDATA 'Programs/Inno Setup 6/ISCC.exe'), (Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6/ISCC.exe'))
+        $compiler = $locations | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+    if (-not $compiler) { throw 'Install Inno Setup 6 from jrsoftware.org to build the installer.' }
+    & $compiler /Qp (Join-Path $project 'installer.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+    Write-Output (Join-Path $project 'build/installer/Cloudder-Setup-x64.exe')
+}

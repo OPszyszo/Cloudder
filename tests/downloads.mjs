@@ -26,6 +26,16 @@ try {
     await page.getByRole('link', { name: 'Download for Windows', exact: true }).waitFor()
     await page.getByRole('link', { name: 'Download for Android', exact: true }).waitFor()
     assert(
+      !/sha-?256/i.test(await page.locator('body').innerText()),
+      'Checksums must not be displayed on the download page',
+    )
+    assert(
+      (
+        await page.getByRole('link', { name: 'Download for Windows', exact: true }).getAttribute('href')
+      ).endsWith('/Cloudder-Setup-x64.exe'),
+      'Windows must link to the installer',
+    )
+    assert(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       'Download page overflows at ' + width,
     )

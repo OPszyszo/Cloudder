@@ -1,5 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { imageSize } from 'npm:image-size@2.0.2'
+import { dispatchPush, pushConfiguration } from './push.js'
+import { checkRelease } from './releases.js'
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods':'POST, OPTIONS', 'Cache-Control':'no-store' }
 const reply=(data,status=200)=>Response.json(data,{headers,status})
@@ -32,9 +34,33 @@ Deno.serve(async req=>{
     if(error||!user)return fail('Sign in again.',401)
     const client=createClient(url,Deno.env.get('SUPABASE_ANON_KEY'),{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}})
     if(req.headers.get('content-type')?.includes('application/json')){
-      const {operation,confirmation}=await req.json()
+      if(Number(req.headers.get('content-length'))>32768)return fail('Request is too large.',413)
+      const {operation,confirmation,id,platform,version}=await req.json()
       const me=await client.rpc('read_data',{section:'me'})
       if(me.error)return fail('Account unavailable.',403)
+      if(operation==='push_config')return reply(pushConfiguration())
+      if(operation==='check_release'){
+        const release=await checkRelease(admin,user.id,platform,version)
+        if(release?.id)EdgeRuntime.waitUntil(dispatchPush(user.id).catch(error=>console.error('Release push failed',error.name)))
+        return reply({release})
+      }
+      if(operation==='dispatch_push'){
+        EdgeRuntime.waitUntil(dispatchPush(user.id).catch(error=>console.error('Push worker failed',error.name)))
+        return reply({ok:true})
+      }
+      if(operation==='admin_delete'){
+        if(!me.data?.admin)return fail('Administrator permission required.',403)
+        if(confirmation!=='DELETE')return fail('Type DELETE to confirm.')
+        if(typeof id!=='string'||!/^[0-9a-f-]{36}$/i.test(id)||id===user.id)return fail('Choose another account.',400)
+        const prepared=await client.rpc('perform_action',{kind:'prepare_delete_account',payload:{id}})
+        if(prepared.error)return fail(prepared.error.message,403)
+        const allowed=await admin.rpc('deletion_authorized',{caller:user.id,target:id})
+        if(allowed.error||allowed.data!==true)return fail('Deletion is not permitted.',403)
+        await removeUnused(id,true)
+        const deleted=await admin.auth.admin.deleteUser(id)
+        if(deleted.error)throw deleted.error
+        return reply({ok:true})
+      }
       if(operation==='cleanup'){await removeUnused(user.id,false);return reply({ok:true})}
       if(operation!=='delete' || confirmation!=='DELETE')return fail('Type DELETE to confirm.')
       if(me.data.admin)return fail('Have another administrator remove your admin role before deleting your account.')

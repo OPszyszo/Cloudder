@@ -7,6 +7,8 @@ Cloudder shares one React interface across the website, the Android Capacitor ap
 - [Discord sign-in setup](docs/discord.md)
 - [Connect and disconnect accounts](docs/connected-accounts.md)
 - [Windows build and Discord Rich Presence](windows/README.md)
+- [Cloudder 1.1 social and privacy features](docs/social-privacy-1.1.md)
+- [Browser, Windows, and Android notifications](docs/notifications.md)
 
 ## Website
 
@@ -22,7 +24,15 @@ The web source is at the repository root. In the existing Vercel project keep **
 
 ## Downloads and connected accounts
 
-`public/downloads/` contains the Windows EXE, the Android APK, and `releases.json` with versions, sizes, and SHA-256 checksums. Windows is portable and unsigned. The Android APK is a development build signed with the existing debug key.
+`public/downloads/` contains the Windows installer, the Android APK, and `releases.json` with versions, sizes, and integrity metadata. Checksums are not shown on the download page. The Windows installer adds Start menu shortcuts, the callback protocol, and an uninstaller; it is unsigned. The Android APK is a development build signed with the existing debug key.
+
+## Cloudder 1.1
+
+Admins can delete non-admin accounts with server-side authorization and an explicit confirmation. Suspended accounts see a dedicated notice. Profiles offer compact badge menus and lightweight, cursor-paginated follower lists. Users can pin one post, follow hashtags, dismiss suggested users, filter hidden words, and inspect or revoke their actual Auth sessions. Session metadata writes are throttled to once per three minutes and stop while hidden.
+
+Windows and Android also show deleted-account notices and check for newer stable GitHub Releases. Checks run at startup and at most hourly while the app runs (Android resumes checks in the foreground). A shared 15-minute server cache limits GitHub requests, and each release creates at most one notification per account. Version tags such as v1.2.0 are required.
+
+Notifications have separate channel, category, and device controls. Installed Windows builds use native toasts and Supabase Realtime. Browser Web Push requires VAPID keys; Android push requires a Firebase project, client configuration, and a server-only service-account secret. These services are not configured in the distributed Android build. In-app notifications remain available. Follow the [notification setup guide](docs/notifications.md) before testing external delivery.
 
 **Settings → Account → Connected accounts** shows Google and Discord connections and supports linking and unlinking. It keeps at least one sign-in identity connected. Configure **Allow manual linking** and the exact callback URLs in Supabase using the [setup guide](docs/connected-accounts.md). Enabling the providers alone does not enable manual linking. The production setting must be configured in Supabase; committing `supabase/config.jsonc` does not apply it to the hosted project.
 

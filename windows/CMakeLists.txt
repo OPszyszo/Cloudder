@@ -14,3 +14,4 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/sdk/discord_social_sdk/include/discordpp.
   add_custom_command(TARGET Cloudder POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/sdk/discord_social_sdk/bin/release/discord_partner_sdk.dll" $<TARGET_FILE_DIR:Cloudder>)
 endif()
 target_sources(Cloudder PRIVATE app.manifest)
+target_link_libraries(Cloudder PRIVATE windowsapp)

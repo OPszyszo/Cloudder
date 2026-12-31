@@ -6,6 +6,8 @@
 #include <fstream>
 #include <string>
 #include <memory>
+#include <winrt/Windows.Data.Xml.Dom.h>
+#include <winrt/Windows.UI.Notifications.h>
 #include "WebView2.h"
 #include "json.hpp"
 #include "presence.h"
@@ -21,6 +23,42 @@ std::filesystem::path dataFolder;
 std::wstring pendingLink;
 HWND mainWindow;
 bool bridgeReady=false, sharing=true;
+bool backgroundNotifications=false;
+NOTIFYICONDATAW tray{};
+
+void RestoreWindow() {
+    Shell_NotifyIconW(NIM_DELETE,&tray);
+    if(controller) controller->put_IsVisible(TRUE);
+    ShowWindow(mainWindow,SW_RESTORE);
+    SetForegroundWindow(mainWindow);
+}
+bool NotificationsAvailable() {
+    PWSTR programs=nullptr;
+    if(FAILED(SHGetKnownFolderPath(FOLDERID_Programs,0,nullptr,&programs))) return false;
+    const bool exists=std::filesystem::exists(std::filesystem::path(programs)/L"Cloudder.lnk");
+    CoTaskMemFree(programs);
+    return exists;
+}
+bool NativeNotification(const std::string& id, bool test=false) {
+    if(!backgroundNotifications || !NotificationsAvailable() || id.size()!=36) return false;
+    for(char c:id) if(!isxdigit(static_cast<unsigned char>(c)) && c!='-') return false;
+    const char* stage="XML";
+    try {
+        winrt::Windows::Data::Xml::Dom::XmlDocument xml;
+        xml.LoadXml(test ? LR"(<toast activationType="protocol" launch="cloudder://open/notifications"><visual><binding template="ToastGeneric"><text>Cloudder notification test</text><text>Native Windows notifications are available.</text></binding></visual></toast>)" : LR"(<toast activationType="protocol" launch="cloudder://open/notifications"><visual><binding template="ToastGeneric"><text>Cloudder</text><text>You have new activity. Open Cloudder to view it.</text></binding></visual></toast>)");
+        winrt::Windows::UI::Notifications::ToastNotification notification(xml);
+        notification.Tag(winrt::to_hstring(id.substr(0,16)));
+        stage="CreateToastNotifier";
+        auto notifier=winrt::Windows::UI::Notifications::ToastNotificationManager::CreateToastNotifier(L"app.cloudder.windows");
+        stage="Show";
+        notifier.Show(notification);
+        std::filesystem::remove(dataFolder/L"notification-status.txt");
+        return true;
+    } catch(const winrt::hresult_error& error) {
+        std::ofstream(dataFolder/L"notification-status.txt")<<"Windows notification error at "<<stage<<": "<<std::hex<<static_cast<uint32_t>(error.code().value);
+    }
+    return false;
+}
 
 std::string Utf8(const std::wstring& value) {
     int size=WideCharToMultiByte(CP_UTF8,0,value.data(),static_cast<int>(value.size()),nullptr,0,nullptr,nullptr);
@@ -41,13 +79,13 @@ void External(const std::wstring& url) {
     if(url.starts_with(L"https://")) ShellExecuteW(nullptr,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
 }
 bool CallbackUrl(const std::wstring& url) {
+    if(url==L"cloudder://open/notifications") return true;
     return url.size()<8192 && (url.starts_with(L"cloudder://auth/home?") || url.starts_with(L"cloudder://auth/reset-password?") || url.starts_with(L"cloudder://auth/settings/account?"))
         && (url.find(L"code=")!=std::wstring::npos || url.find(L"error_description=")!=std::wstring::npos);
 }
 void DeliverLink(const std::wstring& url) {
     if(!CallbackUrl(url)) return;
-    ShowWindow(mainWindow,SW_RESTORE);
-    SetForegroundWindow(mainWindow);
+    RestoreWindow();
     if(!bridgeReady || !webview) { pendingLink=url; return; }
     const std::string script="window.dispatchEvent(new CustomEvent('cloudder-auth',{detail:"+json(Utf8(url)).dump()+"}))";
     webview->ExecuteScript(Wide(script).c_str(),nullptr);
@@ -118,6 +156,11 @@ void InitializeWebView() {
                     if(data.value("type","")=="ready") {
                         bridgeReady=true;
                         if(!pendingLink.empty()) { auto link=pendingLink; pendingLink.clear(); DeliverLink(link); }
+                    } else if(data.value("type","")=="notifications" && data.contains("enabled") && data["enabled"].is_boolean()) {
+                        backgroundNotifications=data["enabled"].get<bool>() && NotificationsAvailable();
+                        if(!backgroundNotifications && !IsWindowVisible(mainWindow)) RestoreWindow();
+                    } else if(data.value("type","")=="notify" && data.contains("id") && data["id"].is_string()) {
+                        NativeNotification(data["id"].get<std::string>());
                     } else if(data.value("type","")=="sign-in" && data.contains("url") && data["url"].is_string()) {
                         std::wstring url=Wide(data["url"].get<std::string>());
                         const bool signIn=url.starts_with(L"https://tcvvmrrxsmrsludqyfhj.supabase.co/auth/v1/authorize?") &&
@@ -133,14 +176,20 @@ void InitializeWebView() {
                     }
                     return S_OK;
                 }).Get(),&token);
-                webview->AddScriptToExecuteOnDocumentCreated(LR"JS(
+                std::wstring bridgeScript=LR"JS(
                   if(location.origin==='https://cloudder.vercel.app' && window===window.top) {
-                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',
+                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.0',
                       openSignIn:async url=>chrome.webview.postMessage(JSON.stringify({type:'sign-in',url})),
+                      notificationsAvailable:__NOTIFICATIONS_AVAILABLE__,
+                      setNotificationsEnabled:async enabled=>chrome.webview.postMessage(JSON.stringify({type:'notifications',enabled:!!enabled})),
+                      showNotification:async id=>chrome.webview.postMessage(JSON.stringify({type:'notify',id})),
                       onAuthLink:callback=>{const receive=e=>callback(e.detail);window.addEventListener('cloudder-auth',receive);chrome.webview.postMessage(JSON.stringify({type:'ready'}));return()=>window.removeEventListener('cloudder-auth',receive)}
                     }),writable:false,configurable:false});
                   }
-                )JS",nullptr);
+                )JS";
+                const auto marker=bridgeScript.find(L"__NOTIFICATIONS_AVAILABLE__");
+                bridgeScript.replace(marker,wcslen(L"__NOTIFICATIONS_AVAILABLE__"),NotificationsAvailable()?L"true":L"false");
+                webview->AddScriptToExecuteOnDocumentCreated(bridgeScript.c_str(),nullptr);
                 webview->add_NavigationCompleted(Callback<ICoreWebView2NavigationCompletedEventHandler>([](ICoreWebView2* view,ICoreWebView2NavigationCompletedEventArgs* args)->HRESULT {
                     BOOL success=TRUE; args->get_IsSuccess(&success);
                     if(!success) {
@@ -159,12 +208,29 @@ void InitializeWebView() {
 }
 LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) {
     switch(message) {
+    case WM_CLOSE:
+        if(backgroundNotifications) {
+            tray={sizeof(NOTIFYICONDATAW)};tray.hWnd=hwnd;tray.uID=1;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
+            tray.uCallbackMessage=WM_APP+1;tray.hIcon=LoadIcon(GetModuleHandle(nullptr),MAKEINTRESOURCE(1));
+            wcscpy_s(tray.szTip,L"Cloudder is running for notifications");
+            if(Shell_NotifyIconW(NIM_ADD,&tray)) { ShowWindow(hwnd,SW_HIDE); if(controller)controller->put_IsVisible(FALSE);return 0; }
+        }
+        DestroyWindow(hwnd);return 0;
+    case WM_APP+1:
+        if(lParam==WM_LBUTTONDBLCLK) RestoreWindow();
+        else if(lParam==WM_RBUTTONUP) {
+            HMENU popup=CreatePopupMenu();AppendMenuW(popup,MF_STRING,5,L"Open Cloudder");AppendMenuW(popup,MF_STRING,6,L"Exit");
+            POINT point;GetCursorPos(&point);SetForegroundWindow(hwnd);TrackPopupMenu(popup,TPM_RIGHTBUTTON,point.x,point.y,0,hwnd,nullptr);DestroyMenu(popup);
+        }
+        return 0;
     case WM_SIZE: Resize(); return 0;
     case WM_GETMINMAXINFO: reinterpret_cast<MINMAXINFO*>(lParam)->ptMinTrackSize={360,620}; return 0;
     case WM_DPICHANGED: {
         RECT* size=reinterpret_cast<RECT*>(lParam); SetWindowPos(hwnd,nullptr,size->left,size->top,size->right-size->left,size->bottom-size->top,SWP_NOZORDER|SWP_NOACTIVATE); return 0;
     }
     case WM_COMMAND:
+        if(LOWORD(wParam)==5) RestoreWindow();
+        if(LOWORD(wParam)==6) { backgroundNotifications=false;DestroyWindow(hwnd);return 0; }
         if(LOWORD(wParam)==4) {
             HRSRC resource=FindResource(nullptr,MAKEINTRESOURCE(101),RT_RCDATA);
             if(resource) { auto loaded=LoadResource(nullptr,resource); auto bytes=static_cast<const char*>(LockResource(loaded));
@@ -191,6 +257,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) 
         return TRUE;
     }
     case WM_DESTROY:
+        Shell_NotifyIconW(NIM_DELETE,&tray);
         if(presence) presence->Stop();
         if(controller) controller->Close();
         PostQuitMessage(0); return 0;
@@ -198,9 +265,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) 
     return DefWindowProc(hwnd,message,wParam,lParam);
 }
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
-    CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+    winrt::init_apartment(winrt::apartment_type::single_threaded);
     SetCurrentProcessExplicitAppUserModelID(L"app.cloudder.windows");
     int argc=0; auto args=CommandLineToArgvW(GetCommandLineW(),&argc);
+    bool notificationTest=false;
+    for(int i=1;i<argc;++i) if(std::wstring(args[i])==L"--test-notification") notificationTest=true;
     for(int i=1;i<argc;++i) if(CallbackUrl(args[i])) pendingLink=args[i];
     LocalFree(args);
     HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\Cloudder.Desktop.1");
@@ -216,6 +285,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
     if(!local) { CloseHandle(mutex); CoUninitialize(); return 1; }
     dataFolder=std::filesystem::path(local)/L"Cloudder"; CoTaskMemFree(local);
     std::filesystem::create_directories(dataFolder);
+    if(notificationTest) {
+        backgroundNotifications=true;
+        bool sent=NativeNotification("00000000-0000-4000-8000-000000000001",true);
+        CloseHandle(mutex);CoUninitialize();return sent?0:2;
+    }
     presence=std::make_unique<Presence>((dataFolder/L"discord-status.txt").wstring());
     sharing=!std::filesystem::exists(dataFolder/L"presence-off");
     WNDCLASSW cls{}; cls.lpfnWndProc=WindowProc; cls.hInstance=instance; cls.lpszClassName=L"CloudderDesktop";
@@ -225,6 +299,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
     AppendMenuW(cloud,MF_STRING,1,L"Home"); AppendMenuW(cloud,MF_STRING,2,L"Downloads");
     AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING|(sharing?MF_CHECKED:0),3,L"Share activity on Discord");
     AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING,4,L"Third-party notices");
+    AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING,6,L"Exit");
     AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(cloud),L"Cloudder");
     mainWindow=CreateWindowW(cls.lpszClassName,L"Cloudder",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1180,850,nullptr,menu,instance,nullptr);
     ShowWindow(mainWindow,show); UpdateWindow(mainWindow); InitializeWebView();

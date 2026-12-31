@@ -35,6 +35,7 @@ export async function rpc(name, params = {}) {
 export async function action(kind, payload = {}) {
   const result = await rpc('perform_action', { kind, payload })
   if (result?.error) throw Error(result.error)
+  if (result?.dispatch_push) await edge({ operation: 'dispatch_push' }).catch(() => {})
   return result
 }
 export async function edge(body) {
@@ -63,6 +64,7 @@ export async function oauth(provider, { link = false } = {}) {
   else if (desktop) await desktop.openSignIn(authorizationUrl)
 }
 export async function signOut() {
+  await (await import('./notifications')).disableDeviceNotifications().catch(() => {})
   unwrap(await db.auth.signOut({ scope: 'local' }))
 }
 export function message(error) {

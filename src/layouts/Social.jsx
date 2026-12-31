@@ -17,7 +17,7 @@ import { Avatar, Name } from '../components/People'
 import Composer from '../components/Composer'
 import { useApp } from '../hooks/useData'
 import { signOut } from '../services/api'
-import { Explore, Home, Detail } from '../pages/Feed'
+import { Explore, Home, Detail, Feed } from '../pages/Feed'
 import Profile from '../pages/Profile'
 import Notifications from '../pages/Notifications'
 import Settings from '../pages/Settings'
@@ -92,6 +92,17 @@ export default function Social() {
             <Route path="home" element={<Home create={() => set(true)} />} />
             <Route path="discover" element={<Explore discover />} />
             <Route path="search" element={<Explore />} />
+            <Route
+              path="hashtags"
+              element={
+                <>
+                  <div className="heading">
+                    <h1>Followed hashtags</h1>
+                  </div>
+                  <Feed section="hashtag_feed" />
+                </>
+              }
+            />
             <Route path="notifications" element={<Notifications />} />
             <Route path="post/:postId" element={<Detail />} />
             <Route path="settings/*" element={<Settings />} />

@@ -20,6 +20,8 @@ import { Avatar, Verified } from '../components/People'
 import { Preview } from '../components/Composer'
 import { action, db, edge, oauth, signOut, unwrap } from '../services/api'
 import { accepts, prepare, upload, cleanup } from '../services/images'
+import { HiddenWords, ActiveSessions } from '../components/PrivacyControls'
+import NotificationControls from '../components/NotificationControls'
 const sections = {
   account: Settings2,
   profile: UserRound,
@@ -351,6 +353,8 @@ function Privacy() {
           </>
         )}
       </Result>
+      <hr />
+      <HiddenWords />
     </>
   )
 }
@@ -360,6 +364,8 @@ function Security() {
   return (
     <>
       <h2>Security</h2>
+      <ActiveSessions />
+      <hr />
       <form
         className="stack"
         onSubmit={(e) => {
@@ -392,61 +398,61 @@ function Security() {
         <Submit busy={task.busy}>Change password</Submit>
       </form>
       <ErrorText text={task.error} />
-      <button
-        className="outline"
-        disabled={task.busy}
-        onClick={() =>
-          task.run(async () => {
-            unwrap(await db.auth.signOut({ scope: 'others' }))
-            notify('Other sessions signed out.')
-          })
-        }
-      >
-        Sign out of other devices
-      </button>
     </>
   )
 }
 function Preferences() {
   const q = useRead('preferences'),
     task = useTask(),
-    { notify } = useApp()
+    { notify, refreshMe } = useApp()
   const labels = {
+    enabled: 'Enable Notifications',
+    in_app: 'In-App Notifications',
+    browser_push: 'Browser Notifications',
+    windows_push: 'Windows Notifications',
+    android_push: 'Android Notifications',
     likes: 'Likes',
     reactions: 'Other reactions',
     comments: 'Comments',
     mentions: 'Mentions',
-    followers: 'Followers and requests',
-    account: 'Account updates',
+    followers: 'New followers',
+    requests: 'Follow requests',
+    account: 'Important account and system notifications',
   }
   return (
     <>
       <h2>Notifications</h2>
       <Result query={q}>
         {(prefs) => (
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = new FormData(e.target)
-              const preferences = Object.fromEntries(Object.keys(labels).map((k) => [k, form.has(k)]))
-              task.run(async () => {
-                await action('preferences', { preferences })
-                q.refresh()
-                notify('Preferences saved.')
-              })
-            }}
-          >
-            {Object.entries(labels).map(([k, v]) => (
-              <label key={k} className="check">
-                <input type="checkbox" name={k} defaultChecked={prefs[k]} />
-                {v}
-              </label>
-            ))}
-            <small>Warnings and suspension notices are always delivered.</small>
-            <ErrorText text={task.error} />
-            <Submit busy={task.busy}>Save preferences</Submit>
-          </form>
+          <>
+            <NotificationControls preferences={prefs} refresh={q.refresh} />
+            <hr />
+            <form
+              className="stack"
+              key={JSON.stringify(prefs)}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = new FormData(e.target)
+                const preferences = Object.fromEntries(Object.keys(labels).map((k) => [k, form.has(k)]))
+                task.run(async () => {
+                  await action('preferences', { preferences })
+                  q.refresh()
+                  refreshMe()
+                  notify('Preferences saved.')
+                })
+              }}
+            >
+              {Object.entries(labels).map(([k, v]) => (
+                <label key={k} className="check">
+                  <input type="checkbox" name={k} defaultChecked={prefs[k]} />
+                  {v}
+                </label>
+              ))}
+              <small>Warnings and suspension notices are always delivered.</small>
+              <ErrorText text={task.error} />
+              <Submit busy={task.busy}>Save preferences</Submit>
+            </form>
+          </>
         )}
       </Result>
     </>

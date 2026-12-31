@@ -34,6 +34,9 @@ const web = await createServer({
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify('local-test'),
     'import.meta.env.VITE_ANDROID_APK_URL': JSON.stringify('/Cloudder.apk'),
     'import.meta.env.VITE_TURNSTILE_SITE_KEY': 'false',
+    'import.meta.env.VITE_VAPID_PUBLIC_KEY': JSON.stringify(
+      Buffer.from([4, ...Array(64).fill(1)]).toString('base64url'),
+    ),
   },
 })
 await web.listen()
@@ -56,6 +59,39 @@ const user = {
   identities: [{ id: 'email-test', identity_id: 'email-test', provider: 'email', user_id: uid }],
 }
 const context = await browser.newContext({ viewport: { width: 1320, height: 870 } })
+await context.addInitScript(() => {
+  window.testPushPermissions = 0
+  let subscription = null
+  const registration = {
+    pushManager: {
+      getSubscription: async () => subscription,
+      subscribe: async () =>
+        (subscription = {
+          toJSON: () => ({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/local-fixture',
+            keys: { p256dh: 'a'.repeat(80), auth: 'b'.repeat(24) },
+          }),
+          unsubscribe: async () => {
+            subscription = null
+            return true
+          },
+        }),
+    },
+  }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    value: {
+      register: async () => registration,
+      ready: Promise.resolve(registration),
+      getRegistration: async () => registration,
+    },
+  })
+  Object.defineProperty(Notification, 'requestPermission', {
+    value: async () => {
+      window.testPushPermissions++
+      return 'granted'
+    },
+  })
+})
 const memberContext = await browser.newContext({ viewport: { width: 360, height: 800 } })
 const setupRoutes = async (context, uid, sid, user) =>
   context.route('https://local-test.supabase.co/**', async (route) => {
@@ -78,6 +114,35 @@ const setupRoutes = async (context, uid, sid, user) =>
       })
     if (path === '/auth/v1/user') return reply(user)
     if (path === '/functions/v1/account') {
+      if (req.headers()['content-type']?.includes('application/json')) {
+        const body = req.postDataJSON()
+        if (body.operation === 'push_config') return reply({ browser: true, android: false })
+        if (body.operation === 'check_release') {
+          assert.equal(body.platform, 'windows')
+          assert.equal(body.version, '1.1.0')
+          const result = await pg.query('select public.notify_github_release($1,$2,$3) as item', [
+            uid,
+            body.version,
+            body.platform,
+          ])
+          return reply({ release: result.rows[0].item })
+        }
+        if (body.operation === 'admin_delete') {
+          assert.equal(body.confirmation, 'DELETE')
+          await pg.transaction(async (t) => {
+            await t.query("select set_config('request.jwt.claims',$1,true)", [
+              JSON.stringify({ sub: uid, session_id: sid, role: 'authenticated' }),
+            ])
+            await t.exec('set local role authenticated')
+            await t.query('select public.perform_action($1,$2)', [
+              'prepare_delete_account',
+              { id: body.id },
+            ])
+          })
+          await pg.query('delete from auth.users where id=$1', [body.id])
+          return reply({ ok: true })
+        }
+      }
       if (req.headers()['content-type']?.includes('multipart/form-data')) {
         const form = await new Response(req.postDataBuffer(), { headers: req.headers() }).formData()
         const image = form.get('file'),
@@ -157,7 +222,7 @@ const text = (s) => page.getByText(s, { exact: true }).first().waitFor()
 const go = (path) => page.goto(base + path)
 const shot = async (name) => {
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: '.tmp/' + name + '.png', fullPage: true })
+  await page.screenshot({ path: '.tmp/' + name + '.png', fullPage: true, timeout: 30000 })
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'Overflow on ' + name,
@@ -215,6 +280,7 @@ try {
   await page.getByAltText('Upload preview').waitFor()
   await button('Publish post').click()
   await page.waitForURL('**/post/*')
+  const postPath = new URL(page.url()).pathname.slice(1)
   await page.getByAltText('Post image 1').waitFor()
   await page.getByLabel('Comment', { exact: true }).fill('Local reply')
   await button('Send comment').click()
@@ -227,6 +293,21 @@ try {
   await page.locator('textarea').fill('Revised #sample')
   await button('Save changes').click()
   await page.getByText(/Edited/).waitFor()
+  await button('Post options').click()
+  await button('Pin to profile').click()
+  await page.getByText('Pinned', { exact: true }).waitFor()
+  await go('@localtester')
+  await page.locator('.post').waitFor()
+  assert.equal(await page.locator('.post').count(), 1)
+  await page.getByText('Pinned', { exact: true }).waitFor()
+  await page.getByRole('button', { name: /followers$/ }).click()
+  await page.getByRole('dialog', { name: 'Followers' }).waitFor()
+  await text('No accounts to show.')
+  await button('Close').click()
+  await go(postPath)
+  await button('Post options').click()
+  await button('Unpin from profile').click()
+  await page.getByText('Pinned', { exact: true }).waitFor({ state: 'hidden' })
   await go('discover')
   await page.locator('article').waitFor()
   await page.getByLabel('Sort').selectOption('popular')
@@ -234,6 +315,10 @@ try {
   await button('hashtags').click()
   await page.getByText('sample', { exact: false }).first().click()
   await page.locator('article').waitFor()
+  await button('Follow hashtag').click()
+  await button('Unfollow hashtag').waitFor()
+  await go('hashtags')
+  await page.getByText('Revised #sample').waitFor()
   await go('@localtester')
   await text('Edit profile')
   await page.locator('.profile h1 .name-line .Verified').waitFor()
@@ -253,6 +338,48 @@ try {
     }),
   )
   await shot('verified-avatar')
+  await go('settings/privacy')
+  await page.getByLabel('Word or phrase', { exact: true }).fill('Revised')
+  await button('Add hidden word').click()
+  await page.getByRole('button', { name: 'Remove hidden word revised', exact: true }).waitFor()
+  await go(postPath)
+  await text('Hidden content')
+  assert.equal(await page.locator('article.post').count(), 0)
+  await button('Reveal').click()
+  await text('Revised #sample')
+  await shot('hidden-content-revealed')
+  await go('settings/privacy')
+  await page.getByRole('button', { name: 'Remove hidden word revised', exact: true }).click()
+  await text('No hidden words.')
+  const extraSession = randomUUID()
+  await pg.query('insert into auth.sessions(id,user_id) values($1,$2)', [extraSession, uid])
+  await go('settings/security')
+  await page
+    .locator('.session-row')
+    .filter({ hasText: 'Other device' })
+    .getByRole('button', { name: 'Log out', exact: true })
+    .click()
+  await text('No other active devices.')
+  assert.equal(
+    (await pg.query('select id from auth.sessions where id=$1', [extraSession])).rows.length,
+    0,
+  )
+  await go('settings/notifications')
+  await button('Enable on this device').waitFor()
+  assert.equal(await page.evaluate(() => window.testPushPermissions), 0)
+  await button('Enable on this device').click()
+  await button('Disable on this device').waitFor()
+  assert.equal(await page.evaluate(() => window.testPushPermissions), 1)
+  assert.equal(
+    (await pg.query('select id from public.push_subscriptions where user_id=$1', [uid])).rows.length,
+    1,
+  )
+  await button('Disable on this device').click()
+  await button('Enable on this device').waitFor()
+  assert.equal(
+    (await pg.query('select id from public.push_subscriptions where user_id=$1', [uid])).rows.length,
+    0,
+  )
   for (const part of ['privacy', 'notifications', 'security', 'account', 'appearance']) {
     await go('settings/' + part)
     await page.locator('main .panel h2').first().waitFor()
@@ -281,8 +408,9 @@ try {
       linkRequests++
       return route.fulfill({ json: { url: base + 'settings/account' } })
     })
+    const linkingNavigation = page.waitForNavigation({ waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Connect ' + label, exact: true }).click()
-    await page.waitForLoadState('networkidle')
+    await linkingNavigation
     assert.equal(linkRequests, 1)
     user.identities.push(connection)
     await page.reload()
@@ -343,6 +471,7 @@ try {
   await button('History · 1 warning').waitFor()
   await member.goto(base + 'notifications')
   await member.getByText(/Account warning/).waitFor()
+  await member.waitForLoadState('networkidle')
   await button('Ban').click()
   await page.locator('dialog textarea').fill('Repeated violation of community guidelines.')
   await page.locator('dialog select').selectOption('168')
@@ -371,8 +500,60 @@ try {
   await member.getByRole('button', { name: 'Check status' }).click()
   await member.getByText(/suspension has been lifted/).waitFor()
   await member.goto(base + '@another_member')
-  await member.locator('.profile h1 .Verified').waitFor()
+  await member.locator('.profile .badge-overflow').click()
+  await member.locator('dialog .Verified').waitFor()
+  await member.getByRole('button', { name: 'Close', exact: true }).click()
+  await pg.query('select public.cache_github_release($1)', [
+    {
+      id: 456789,
+      version: '1.2.0',
+      name: 'New Cloudder',
+      url: 'https://github.com/OPszyszo/Cloudder/releases/tag/v1.2.0',
+    },
+  ])
+  await memberContext.addInitScript(() => {
+    window.cloudderDesktop = {
+      platform: 'windows',
+      version: '1.1.0',
+      notificationsAvailable: true,
+      onAuthLink: () => () => {},
+      setNotificationsEnabled: async () => {},
+      showNotification: async () => {},
+    }
+  })
+  await member.reload()
+  await member.goto(base + 'notifications')
+  await member.getByRole('link', { name: /Cloudder 1.2.0 is available/ }).waitFor()
+  assert.equal(
+    await member.getByRole('link', { name: /Cloudder 1.2.0 is available/ }).getAttribute('href'),
+    'https://github.com/OPszyszo/Cloudder/releases/tag/v1.2.0',
+  )
+  assert.equal(
+    (
+      await pg.query(
+        'select count(*) as n from public.notifications where recipient=$1 and release_id=456789',
+        [otherId],
+      )
+    ).rows[0].n,
+    1,
+  )
+  await member.screenshot({ path: '.tmp/release-notice.png', fullPage: true })
+  await pg.query('delete from auth.users where id=$1', [otherId])
+  await member.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await member.getByRole('heading', { name: 'Account deleted', exact: true }).waitFor()
+  await member.screenshot({ path: '.tmp/deleted-notice.png', fullPage: true })
   await memberContext.close()
+  const deletedUser = randomUUID()
+  await pg.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)', [
+    deletedUser,
+    { username: 'delete_fixture' },
+  ])
+  await go('admin/users?user=delete_fixture')
+  await button('Delete account').click()
+  await page.getByLabel('Type DELETE to confirm').fill('DELETE')
+  await button('Permanently delete account').click()
+  await text('Account permanently deleted.')
+  assert.equal((await pg.query('select id from auth.users where id=$1', [deletedUser])).rows.length, 0)
   for (const part of [
     'dashboard',
     'users',
@@ -426,8 +607,9 @@ try {
   )
   assert.deepEqual(errors, [])
 } catch (e) {
+  console.error('Original browser failure:', e)
   console.error('Page', page.url(), await page.locator('body').innerText(), errors)
-  await shot('failure')
+  await page.screenshot({ path: '.tmp/failure.png', timeout: 5000 }).catch(() => {})
   throw e
 } finally {
   await browser.close()

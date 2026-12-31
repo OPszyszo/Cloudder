@@ -11,6 +11,7 @@ import {
   Pencil,
   Link2,
   Trash2,
+  Pin,
 } from 'lucide-react'
 import { action, site } from '../services/api'
 import { cleanup } from '../services/images'
@@ -19,6 +20,7 @@ import { Person, Photo, Report } from './People'
 import Composer from './Composer'
 import { ErrorText, Modal } from './Base'
 import { stamp } from '../utils/dates'
+import ContentFilter from './ContentFilter'
 export function Body({ text }) {
   return (
     <div className="body-text">
@@ -75,84 +77,108 @@ export function Post({ post, refresh, detail = false }) {
     close()
   }
   return (
-    <article className="post">
-      <div className="row between">
-        <Person user={post.user} />
-        <button className="icon" aria-label="Post options" onClick={() => set('menu')}>
-          <Ellipsis />
-        </button>
-      </div>
-      <Link className="meta" to={'/post/' + post.id}>
-        {stamp(post.created_at)}
-        {post.edited_at ? ' · Edited' : ''} · {post.category}
-      </Link>
-      {post.body && <Body text={post.body} />}
-      <Gallery images={post.images} />
-      <div className="reactions">
-        {Object.entries(kinds).map(([kind, Icon]) => (
-          <button
-            title={kind === 'dislike' ? 'Dislike · count is private' : kind}
-            aria-label={kind}
-            key={kind}
-            aria-pressed={post.reaction === kind}
-            disabled={task.busy}
-            onClick={() =>
-              task.run(async () => {
-                await action('reaction', { id: post.id, name: post.reaction === kind ? null : kind })
-                refresh()
-              })
-            }
-          >
-            <Icon />
-            {post.counts[kind] || ''}
+    <ContentFilter text={post.body}>
+      <article className="post">
+        {post.pinned && (
+          <small className="row pinned-label">
+            <Pin size={14} />
+            Pinned
+          </small>
+        )}
+        <div className="row between">
+          <Person user={post.user} />
+          <button className="icon" aria-label="Post options" onClick={() => set('menu')}>
+            <Ellipsis />
           </button>
-        ))}
-        <Link aria-label="Comments" to={'/post/' + post.id}>
-          <MessageCircle size={19} />
-          {post.comments}
+        </div>
+        <Link className="meta" to={'/post/' + post.id}>
+          {stamp(post.created_at)}
+          {post.edited_at ? ' · Edited' : ''} · {post.category}
         </Link>
-      </div>
-      {panel !== 'menu' && <ErrorText text={task.error} />}
-      {panel === 'menu' && (
-        <Modal title="Post options" close={close}>
-          <div className="menu">
-            <button onClick={() => task.run(copy)}>
-              <Link2 />
-              Copy post link
+        {post.body && <Body text={post.body} />}
+        <Gallery images={post.images} />
+        <div className="reactions">
+          {Object.entries(kinds).map(([kind, Icon]) => (
+            <button
+              title={kind === 'dislike' ? 'Dislike · count is private' : kind}
+              aria-label={kind}
+              key={kind}
+              aria-pressed={post.reaction === kind}
+              disabled={task.busy}
+              onClick={() =>
+                task.run(async () => {
+                  await action('reaction', { id: post.id, name: post.reaction === kind ? null : kind })
+                  refresh()
+                })
+              }
+            >
+              <Icon />
+              {post.counts[kind] || ''}
             </button>
-            {mine ? (
-              <button onClick={() => set('edit')}>
-                <Pencil />
-                Edit post
+          ))}
+          <Link aria-label="Comments" to={'/post/' + post.id}>
+            <MessageCircle size={19} />
+            {post.comments}
+          </Link>
+        </div>
+        {panel !== 'menu' && <ErrorText text={task.error} />}
+        {panel === 'menu' && (
+          <Modal title="Post options" close={close}>
+            <div className="menu">
+              {mine && (
+                <button
+                  disabled={task.busy}
+                  onClick={() =>
+                    task.run(async () => {
+                      await action(post.pinned ? 'unpin' : 'pin', { id: post.id })
+                      close()
+                      refresh()
+                      window.dispatchEvent(new Event('cloudder-pins'))
+                    })
+                  }
+                >
+                  <Pin />
+                  {post.pinned ? 'Unpin from profile' : 'Pin to profile'}
+                </button>
+              )}
+              <button onClick={() => task.run(copy)}>
+                <Link2 />
+                Copy post link
               </button>
-            ) : (
-              <button onClick={() => set('report')}>
-                <Flag />
-                Report post
-              </button>
-            )}
-            {(mine || me.admin) && (
-              <button className="danger" disabled={task.busy} onClick={() => task.run(remove)}>
-                <Trash2 />
-                Delete post
-              </button>
-            )}
-          </div>
-          <ErrorText text={task.error} />
-        </Modal>
-      )}
-      {panel === 'edit' && (
-        <Composer
-          post={post}
-          close={close}
-          saved={() => {
-            close()
-            refresh()
-          }}
-        />
-      )}
-      {panel === 'report' && <Report type="post" id={post.id} close={close} />}
-    </article>
+              {mine ? (
+                <button onClick={() => set('edit')}>
+                  <Pencil />
+                  Edit post
+                </button>
+              ) : (
+                <button onClick={() => set('report')}>
+                  <Flag />
+                  Report post
+                </button>
+              )}
+              {(mine || me.admin) && (
+                <button className="danger" disabled={task.busy} onClick={() => task.run(remove)}>
+                  <Trash2 />
+                  Delete post
+                </button>
+              )}
+            </div>
+            <ErrorText text={task.error} />
+          </Modal>
+        )}
+        {panel === 'edit' && (
+          <Composer
+            post={post}
+            close={close}
+            saved={() => {
+              close()
+              refresh()
+            }}
+          />
+        )}
+        {panel === 'report' && <Report type="post" id={post.id} close={close} />}
+      </article>
+    </ContentFilter>
   )
 }
 export function Comment({ item, owner, refresh }) {
@@ -160,38 +186,40 @@ export function Comment({ item, owner, refresh }) {
     task = useTask(),
     [report, set] = useState(false)
   return (
-    <article className="comment">
-      <div className="row between">
-        <Person user={item.user} />
-        <div className="row">
-          {me.id !== item.author && (
-            <button className="icon" aria-label="Report comment" onClick={() => set(true)}>
-              <Flag />
-            </button>
-          )}
-          {[owner, item.author].includes(me.id) || me.admin ? (
-            <button
-              className="icon"
-              disabled={task.busy}
-              aria-label="Delete comment"
-              onClick={() =>
-                task.run(async () => {
-                  if (confirm('Delete this comment?')) {
-                    await action('delete_comment', { id: item.id })
-                    refresh()
-                  }
-                })
-              }
-            >
-              <Trash2 />
-            </button>
-          ) : null}
+    <ContentFilter text={item.body} type="comments">
+      <article className="comment">
+        <div className="row between">
+          <Person user={item.user} />
+          <div className="row">
+            {me.id !== item.author && (
+              <button className="icon" aria-label="Report comment" onClick={() => set(true)}>
+                <Flag />
+              </button>
+            )}
+            {[owner, item.author].includes(me.id) || me.admin ? (
+              <button
+                className="icon"
+                disabled={task.busy}
+                aria-label="Delete comment"
+                onClick={() =>
+                  task.run(async () => {
+                    if (confirm('Delete this comment?')) {
+                      await action('delete_comment', { id: item.id })
+                      refresh()
+                    }
+                  })
+                }
+              >
+                <Trash2 />
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
-      <small>{stamp(item.created_at)}</small>
-      <Body text={item.body} />
-      <ErrorText text={task.error} />
-      {report && <Report type="comment" id={item.id} close={() => set(false)} />}
-    </article>
+        <small>{stamp(item.created_at)}</small>
+        <Body text={item.body} />
+        <ErrorText text={task.error} />
+        {report && <Report type="comment" id={item.id} close={() => set(false)} />}
+      </article>
+    </ContentFilter>
   )
 }

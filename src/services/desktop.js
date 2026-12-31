@@ -5,6 +5,10 @@ export function setup(navigate, notify) {
   return desktop.onAuthLink(async (raw) => {
     try {
       const url = new URL(raw)
+      if (url.protocol === 'cloudder:' && url.hostname === 'open' && url.pathname === '/notifications') {
+        navigate('/notifications')
+        return
+      }
       if (
         url.protocol !== 'cloudder:' ||
         url.hostname !== 'auth' ||

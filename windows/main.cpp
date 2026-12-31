@@ -201,7 +201,7 @@ void InitializeWebView() {
                 }).Get(),&token);
                 std::wstring bridgeScript=LR"JS(
                   if(location.origin==='https://cloudder.vercel.app' && window===window.top) {
-                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.3',
+                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.4',
                       openSignIn:async url=>chrome.webview.postMessage(JSON.stringify({type:'sign-in',url})),
                       notificationsAvailable:__NOTIFICATIONS_AVAILABLE__,
                       setNotificationsEnabled:async enabled=>chrome.webview.postMessage(JSON.stringify({type:'notifications',enabled:!!enabled})),

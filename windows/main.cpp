@@ -25,6 +25,10 @@ HWND mainWindow;
 bool bridgeReady=false, sharing=true;
 bool backgroundNotifications=false;
 NOTIFYICONDATAW tray{};
+enum NativeCommand : UINT {
+    CommandHome=0x1000, CommandDownloads=0x1010, CommandSharing=0x1020,
+    CommandNotices=0x1030, CommandOpen=0x1040, CommandExit=0x1050
+};
 
 void RestoreWindow() {
     Shell_NotifyIconW(NIM_DELETE,&tray);
@@ -178,7 +182,7 @@ void InitializeWebView() {
                 }).Get(),&token);
                 std::wstring bridgeScript=LR"JS(
                   if(location.origin==='https://cloudder.vercel.app' && window===window.top) {
-                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.1',
+                    Object.defineProperty(window,'cloudderDesktop',{value:Object.freeze({platform:'windows',version:'1.1.2',
                       openSignIn:async url=>chrome.webview.postMessage(JSON.stringify({type:'sign-in',url})),
                       notificationsAvailable:__NOTIFICATIONS_AVAILABLE__,
                       setNotificationsEnabled:async enabled=>chrome.webview.postMessage(JSON.stringify({type:'notifications',enabled:!!enabled})),
@@ -219,7 +223,10 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) 
     case WM_APP+1:
         if(lParam==WM_LBUTTONDBLCLK) RestoreWindow();
         else if(lParam==WM_RBUTTONUP) {
-            HMENU popup=CreatePopupMenu();AppendMenuW(popup,MF_STRING,5,L"Open Cloudder");AppendMenuW(popup,MF_STRING,6,L"Exit");
+            HMENU popup=CreatePopupMenu();
+            AppendMenuW(popup,MF_STRING,CommandOpen,L"Open Cloudder");
+            AppendMenuW(popup,MF_STRING|(sharing?MF_CHECKED:0),CommandSharing,L"Share activity on Discord");
+            AppendMenuW(popup,MF_STRING,CommandExit,L"Exit");
             POINT point;GetCursorPos(&point);SetForegroundWindow(hwnd);TrackPopupMenu(popup,TPM_RIGHTBUTTON,point.x,point.y,0,hwnd,nullptr);DestroyMenu(popup);
         }
         return 0;
@@ -228,23 +235,30 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) 
     case WM_DPICHANGED: {
         RECT* size=reinterpret_cast<RECT*>(lParam); SetWindowPos(hwnd,nullptr,size->left,size->top,size->right-size->left,size->bottom-size->top,SWP_NOZORDER|SWP_NOACTIVATE); return 0;
     }
+    case WM_SYSCOMMAND: {
+        const auto command=static_cast<UINT>(wParam)&0xFFF0;
+        if(command>=CommandHome && command<=CommandExit) {
+            SendMessageW(hwnd,WM_COMMAND,command,0);return 0;
+        }
+        break;
+    }
     case WM_COMMAND:
-        if(LOWORD(wParam)==5) RestoreWindow();
-        if(LOWORD(wParam)==6) { backgroundNotifications=false;DestroyWindow(hwnd);return 0; }
-        if(LOWORD(wParam)==4) {
+        if(LOWORD(wParam)==CommandOpen) RestoreWindow();
+        if(LOWORD(wParam)==CommandExit) { backgroundNotifications=false;DestroyWindow(hwnd);return 0; }
+        if(LOWORD(wParam)==CommandNotices) {
             HRSRC resource=FindResource(nullptr,MAKEINTRESOURCE(101),RT_RCDATA);
             if(resource) { auto loaded=LoadResource(nullptr,resource); auto bytes=static_cast<const char*>(LockResource(loaded));
                 auto text=Wide(std::string(bytes,SizeofResource(nullptr,resource)));
                 MessageBoxW(hwnd,text.c_str(),L"Cloudder · Third-party notices",MB_OK);
             }
         }
-        if(LOWORD(wParam)==1 && webview) webview->Navigate((origin+L"/home").c_str());
-        if(LOWORD(wParam)==2) External(origin+L"/download");
-        if(LOWORD(wParam)==3) {
+        if(LOWORD(wParam)==CommandHome && webview) webview->Navigate((origin+L"/home").c_str());
+        if(LOWORD(wParam)==CommandDownloads) External(origin+L"/download");
+        if(LOWORD(wParam)==CommandSharing) {
             sharing=!sharing;
             if(sharing) { std::filesystem::remove(dataFolder/L"presence-off"); presence->Start(); }
             else { std::ofstream(dataFolder/L"presence-off")<<"off"; presence->Stop(); }
-            CheckMenuItem(GetMenu(hwnd),3,MF_BYCOMMAND|(sharing?MF_CHECKED:MF_UNCHECKED));
+            CheckMenuItem(GetSystemMenu(hwnd,FALSE),CommandSharing,MF_BYCOMMAND|(sharing?MF_CHECKED:MF_UNCHECKED));
         }
         return 0;
     case WM_COPYDATA: {
@@ -295,13 +309,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int show) {
     WNDCLASSW cls{}; cls.lpfnWndProc=WindowProc; cls.hInstance=instance; cls.lpszClassName=L"CloudderDesktop";
     cls.hIcon=LoadIcon(instance,MAKEINTRESOURCE(1)); cls.hCursor=LoadCursor(nullptr,IDC_ARROW); cls.hbrBackground=reinterpret_cast<HBRUSH>(COLOR_WINDOW+1);
     RegisterClassW(&cls);
-    HMENU menu=CreateMenu(), cloud=CreatePopupMenu();
-    AppendMenuW(cloud,MF_STRING,1,L"Home"); AppendMenuW(cloud,MF_STRING,2,L"Downloads");
-    AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING|(sharing?MF_CHECKED:0),3,L"Share activity on Discord");
-    AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING,4,L"Third-party notices");
-    AppendMenuW(cloud,MF_SEPARATOR,0,nullptr); AppendMenuW(cloud,MF_STRING,6,L"Exit");
-    AppendMenuW(menu,MF_POPUP,reinterpret_cast<UINT_PTR>(cloud),L"Cloudder");
-    mainWindow=CreateWindowW(cls.lpszClassName,L"Cloudder",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1180,850,nullptr,menu,instance,nullptr);
+    mainWindow=CreateWindowW(cls.lpszClassName,L"Cloudder",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,1180,850,nullptr,nullptr,instance,nullptr);
+    HMENU systemMenu=GetSystemMenu(mainWindow,FALSE);
+    AppendMenuW(systemMenu,MF_SEPARATOR,0,nullptr);
+    AppendMenuW(systemMenu,MF_STRING,CommandHome,L"Cloudder home");
+    AppendMenuW(systemMenu,MF_STRING,CommandDownloads,L"Downloads");
+    AppendMenuW(systemMenu,MF_STRING|(sharing?MF_CHECKED:0),CommandSharing,L"Share activity on Discord");
+    AppendMenuW(systemMenu,MF_STRING,CommandNotices,L"Third-party notices");
+    AppendMenuW(systemMenu,MF_STRING,CommandExit,L"Exit Cloudder");
     ShowWindow(mainWindow,show); UpdateWindow(mainWindow); InitializeWebView();
     if(sharing) presence->Start();
     MSG message{};

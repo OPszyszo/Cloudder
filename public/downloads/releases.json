@@ -1,9 +1,13 @@
 {
   "windows": {
     "file": "Cloudder-Setup-x64.exe",
-    "version": "1.1.1",
-    "bytes": 2288049,
-    "sha256": "f5d6d9610fcef63798e7143847cd1e09b47185a054fdce26c95819c162340ceb"
+    "version": "1.1.2",
+    "bytes": 2288402,
+    "sha256": "15499a07a0f0fba394c7bfbbd496521ae271a0b32d329098a071c1d74eef628d",
+    "notes": [
+      "Discord activity now shows the time since you opened Cloudder.",
+      "A cleaner Windows window, with controls in the title-bar menu."
+    ]
   },
   "android": {
     "file": "Cloudder-Android.apk",

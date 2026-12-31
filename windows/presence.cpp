@@ -10,12 +10,12 @@
 #include "discordpp.h"
 #include <iostream>
 
-void UpdatePresence(discordpp::Client* client)
+void UpdatePresence(discordpp::Client* client, std::uint64_t startedAt)
 {
     discordpp::Activity activity;
     activity.SetType(discordpp::ActivityTypes::Watching);
     discordpp::ActivityTimestamps timestamps;
-    timestamps.SetStart(1798723802ULL);
+    timestamps.SetStart(startedAt);
     activity.SetTimestamps(timestamps);
     discordpp::ActivityButton button1;
     button1.SetLabel("Download APP");
@@ -60,8 +60,8 @@ static bool Send(HANDLE pipe, uint32_t op, const json& message, const std::atomi
     return Transfer(pipe, header, sizeof(header), true, active)
         && Transfer(pipe, const_cast<char*>(text.data()), static_cast<DWORD>(text.size()), true, active);
 }
-static json Activity() {
-    return {{"type",3},{"timestamps",{{"start",1798723802ULL}}},
+static json Activity(std::uint64_t startedAt) {
+    return {{"type",3},{"timestamps",{{"start",startedAt}}},
         {"buttons",json::array({{{"label","Download APP"},{"url","https://cloudder.vercel.app/download"}}})},
         {"instance",false}};
 }
@@ -75,7 +75,7 @@ void Presence::Start() {
         while(active) {
             discordpp::RunCallbacks();
             if (std::chrono::steady_clock::now() >= next) {
-                UpdatePresence(&client);
+                UpdatePresence(&client, startedAt);
                 next=std::chrono::steady_clock::now()+std::chrono::seconds(30);
             }
             Sleep(16);
@@ -84,7 +84,7 @@ void Presence::Start() {
         while (active) {
             HANDLE pipe = INVALID_HANDLE_VALUE;
             for (unsigned i=0; active && i<10; ++i) {
-                std::wstring name = LR"(\\.\pipe\discord-ipc-)" + std::to_wstring(i);
+                std::wstring name = pipePrefix + std::to_wstring(i);
                 pipe=CreateFileW(name.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,FILE_FLAG_OVERLAPPED,nullptr);
                 if(pipe != INVALID_HANDLE_VALUE) break;
             }
@@ -104,7 +104,7 @@ void Presence::Start() {
                     if(header[0]==3) { ok=Send(pipe,4,message,active); continue; }
                     if(header[0]!=1) continue;
                     if(message.value("evt",json())=="READY") {
-                        ok=Send(pipe,1,{{"cmd","SET_ACTIVITY"},{"args",{{"pid",GetCurrentProcessId()},{"activity",Activity()}}},{"nonce","cloudder-presence"}},active);
+                        ok=Send(pipe,1,{{"cmd","SET_ACTIVITY"},{"args",{{"pid",GetCurrentProcessId()},{"activity",Activity(startedAt)}}},{"nonce","cloudder-presence"}},active);
                     } else if(message.value("nonce",json())=="cloudder-presence") {
                         if(message.value("evt",json())=="ERROR") { Status(statusFile,"Discord rejected the activity"); break; }
                         Status(statusFile,"Discord Rich Presence is active");

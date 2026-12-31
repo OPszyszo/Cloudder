@@ -22,7 +22,11 @@ The installed EXE accepts `--test-notification` for a single native test notific
 
 ## Discord Rich Presence
 
-The standard build connects to the running Discord desktop app through local IPC, using Application ID `1588186640793477283`. It publishes Watching, start timestamp `1798723802`, and the **Download APP** button pointing to `https://cloudder.vercel.app/download`. No Discord account token is used. The Cloudder menu allows presence sharing to be disabled.
+The standard build connects to the running Discord desktop app through local IPC, using Application ID `1588186640793477283`. It publishes Watching, the current app session's start time, and the **Download APP** button pointing to `https://cloudder.vercel.app/download`. The clock keeps the same start across reconnects and sharing toggles; restarting the app creates a new start. No Discord account token is used.
+
+The window has no extra menu bar. Press **Alt + Space** or right-click its title bar for **Share activity on Discord**, Home, Downloads, third-party notices, and Exit. The notification-area menu also offers the sharing switch when the app is running there.
+
+The Windows build includes a CTest integration check using an isolated named pipe, leaving the real Discord client untouched. Run `ctest --test-dir windows/build -C Release --output-on-failure` to check session timing, repeated updates, sharing toggles, fresh launches, and clearing on shutdown.
 
 If an authorized Discord Social SDK C++ package is placed under `windows/sdk/discord_social_sdk`, CMake uses the supplied `discordpp.h` implementation instead. That build also needs its `discord_partner_sdk.dll` beside the EXE; distribute both files together. The SDK is not included in the repository.
 

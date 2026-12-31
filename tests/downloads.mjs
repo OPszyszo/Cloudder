@@ -25,6 +25,19 @@ try {
     await page.goto(base + 'download')
     await page.getByRole('link', { name: 'Download for Windows', exact: true }).waitFor()
     await page.getByRole('link', { name: 'Download for Android', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Everything you came for.' }).waitFor()
+    const picker = page.getByRole('group', { name: 'Installation platform' })
+    await picker.getByRole('button', { name: 'Android', exact: true }).click()
+    await page.getByRole('heading', { name: 'Get the APK', exact: true }).waitFor()
+    assert.equal(
+      await picker.getByRole('button', { name: 'Android', exact: true }).getAttribute('aria-pressed'),
+      'true',
+    )
+    await picker.getByRole('button', { name: 'Windows', exact: true }).click()
+    await page.getByRole('heading', { name: 'Download the installer', exact: true }).waitFor()
+    await page.getByText('How do I control Discord activity?', { exact: true }).click()
+    await page.getByText(/press Alt \+ Space or right-click the title bar/).waitFor()
+    await page.getByText('How do I control Discord activity?', { exact: true }).click()
     assert(
       !/sha-?256/i.test(await page.locator('body').innerText()),
       'Checksums must not be displayed on the download page',
@@ -43,7 +56,8 @@ try {
   }
   await page.getByLabel('Use dark theme').click()
   await page.getByLabel('Use light theme').waitFor()
-  await page.screenshot({ path: '.tmp/download-dark.png', fullPage: true })
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
+  await page.screenshot({ path: '.tmp/download-dark.png', fullPage: true, animations: 'disabled' })
   const manifest = await (await fetch(base + 'downloads/releases.json')).json()
   for (const [platform, data] of Object.entries(manifest)) {
     const response = await fetch(base + 'downloads/' + data.file)

@@ -5,19 +5,58 @@ import jsQR from 'jsqr'
 export async function featureChecks({ page, member, pg, uid, otherId, base, shot }) {
   const go = (path) => page.goto(base + path)
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true }).first()
-  // Replay the tour, including back/next/progress and local completion.
+  // Existing accounts have no tour. The persisted new-account flag opens setup.
   await go('settings/account')
-  await button('Replay welcome tour').click()
-  await page.getByRole('dialog', { name: 'Welcome to Cloudder' }).waitFor()
-  await button('Next').click()
+  assert.equal(await page.getByRole('button', { name: 'Replay welcome tour' }).count(), 0)
+  const candidate = (
+    await pg.query(
+      'insert into auth.users(id,raw_user_meta_data) values(gen_random_uuid(),\'{"username":"setup_candidate"}\') returning id',
+    )
+  ).rows[0].id
+  await pg.query('update public.profiles set setup_completed_at=null where id=$1', [uid])
+  await go('home')
+  await page.getByRole('heading', { name: 'Make yourself at home' }).waitFor()
+  await page.getByLabel('Bio', { exact: true }).fill('Profile configured during account setup.')
+  await shot('account-setup-profile')
+  await button('Save and continue').click()
+  await page.getByRole('heading', { name: 'Find your first people' }).waitFor()
+  await page.getByRole('button', { name: 'Follow @setup_candidate', exact: true }).click()
+  await page.getByRole('button', { name: 'Unfollow @setup_candidate', exact: true }).waitFor()
+  assert.equal(
+    (
+      await pg.query('select count(*) n from public.follows where follower=$1 and following=$2', [
+        uid,
+        candidate,
+      ])
+    ).rows[0].n,
+    1,
+  )
+  await shot('account-setup-people')
   await button('Back').click()
-  assert.equal(await page.getByRole('progressbar').getAttribute('value'), '1')
-  for (let i = 0; i < 4; i++) await button('Next').click()
-  await shot('tour-12')
-  await button('Finish').click()
-  assert.equal(await page.evaluate((id) => localStorage.getItem('cloudder.tour.12.' + id), uid), 'done')
+  assert.equal(
+    await page.getByLabel('Bio', { exact: true }).inputValue(),
+    'Profile configured during account setup.',
+  )
+  await button('Skip for now').click()
+  await button('Start exploring').click()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  await page.reload()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  assert(
+    (await pg.query('select setup_completed_at from public.profiles where id=$1', [uid])).rows[0]
+      .setup_completed_at,
+  )
+  await pg.query('delete from auth.users where id=$1', [candidate])
+  await go('settings/account')
   // Decode the actual client-generated PNG, rather than checking an image exists.
-  await button('Share profile QR').click()
+  await go('@localtester')
+  await page.locator('.profile-handle').getByRole('button', { name: 'Share profile QR code' }).waitFor()
+  await shot('profile-qr-button')
+  assert.equal(
+    await page.locator('.profile-handle').getByText('@localtester', { exact: true }).count(),
+    1,
+  )
+  await page.locator('.profile-handle').getByRole('button', { name: 'Share profile QR code' }).click()
   const qr = page.getByAltText('QR code for @localtester')
   await qr.waitFor()
   const source = await qr.getAttribute('src'),
@@ -30,6 +69,10 @@ export async function featureChecks({ page, member, pg, uid, otherId, base, shot
   assert.equal((await downloading).suggestedFilename(), 'cloudder-localtester-qr.png')
   await shot('profile-qr')
   await button('Close').click()
+  await page.setViewportSize({ width: 1320, height: 900 })
+  await go('settings/account')
+  await page.getByRole('heading', { name: 'Account', exact: true }).waitFor()
+  await shot('settings-layout')
   // Create and edit a real scheduled post through the browser and PostgreSQL.
   await button('Create post').click()
   await page.getByLabel('Post text').fill('A browser scheduled fixture #future')
@@ -51,6 +94,7 @@ export async function featureChecks({ page, member, pg, uid, otherId, base, shot
   await page.getByText('Make room for your next idea').waitFor()
   // Private feedback, admin filtering and status change.
   await go('feedback')
+  await page.waitForURL('**/settings/feedback')
   await page.getByLabel('Title', { exact: true }).fill('Browser feedback fixture')
   await page
     .getByLabel('Details', { exact: true })
@@ -119,6 +163,9 @@ export async function featureChecks({ page, member, pg, uid, otherId, base, shot
     'feedback',
     'whats-new',
     'discover',
+    'settings/account',
+    'settings/profile',
+    'settings/security',
     'admin/security',
     'admin/automod',
   ]) {
@@ -133,7 +180,10 @@ export async function featureChecks({ page, member, pg, uid, otherId, base, shot
     }
   }
   await page.setViewportSize({ width: 1320, height: 870 })
+  await go('discover')
+  await page.locator('.post-feed .post').first().waitFor()
+  await shot('discover-cards')
   console.log(
-    '1.2 browser: QR decodes/downloads, tour, scheduling, feedback, domains, moderation, update-log CRUD, deactivation and mobile layouts passed.',
+    'Browser features: QR, account setup, scheduling, settings feedback, domains, moderation, local update-log CRUD, deactivation and mobile layouts passed.',
   )
 }

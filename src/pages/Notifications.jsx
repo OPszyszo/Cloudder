@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Bell, CheckCheck, Settings } from 'lucide-react'
 import { Avatar, Person, Name } from '../components/People'
 import { stamp } from '../utils/dates'
@@ -7,8 +8,13 @@ import { useApp, useTask } from '../hooks/useData'
 import { usePage } from '../hooks/usePage'
 import { action, native } from '../services/api'
 import ContentFilter from '../components/ContentFilter'
+import AccountNotice from '../components/AccountNotice'
 export default function Notifications() {
-  const { refreshMe } = useApp(),
+  const [params, setParams] = useSearchParams(),
+    [selected, setSelected] = useState(null),
+    noticeId =
+      selected || (/^[0-9a-f-]{36}$/i.test(params.get('notice') || '') ? params.get('notice') : null),
+    { refreshMe } = useApp(),
     task = useTask(),
     requests = usePage('requests'),
     notes = usePage('notifications')
@@ -77,29 +83,36 @@ export default function Notifications() {
                   target={n.release_url ? '_blank' : undefined}
                   rel={n.release_url ? 'noreferrer' : undefined}
                   onClick={
-                    n.release_url && native
+                    /^Account warning\. /i.test(n.details)
                       ? (event) => {
                           event.preventDefault()
-                          import('@capacitor/browser').then(({ Browser }) =>
-                            Browser.open({ url: n.release_url }),
-                          )
+                          setSelected(n.id)
                         }
-                      : undefined
+                      : n.release_url && native
+                        ? (event) => {
+                            event.preventDefault()
+                            import('@capacitor/browser').then(({ Browser }) =>
+                              Browser.open({ url: n.release_url }),
+                            )
+                          }
+                        : undefined
                   }
                   to={
-                    /^https:\/\/github\.com\/OPszyszo\/Cloudder\/releases\/tag\/[^\s]+$/.test(
-                      n.release_url || '',
-                    )
-                      ? n.release_url
-                      : n.post_id
-                        ? '/post/' + n.post_id
-                        : n.user
-                          ? '/@' + n.user.username
-                          : /sign-in|Security alert:/i.test(n.details)
-                            ? '/settings/security'
-                            : /^Your post was /i.test(n.details)
-                              ? '/pending'
-                              : '/settings/account'
+                    /^Account warning\. /i.test(n.details)
+                      ? '/notifications?notice=' + n.id
+                      : /^https:\/\/github\.com\/OPszyszo\/Cloudder\/releases\/tag\/[^\s]+$/.test(
+                            n.release_url || '',
+                          )
+                        ? n.release_url
+                        : n.post_id
+                          ? '/post/' + n.post_id
+                          : n.user
+                            ? '/@' + n.user.username
+                            : /sign-in|Security alert:/i.test(n.details)
+                              ? '/settings/security'
+                              : /^Your post was /i.test(n.details)
+                                ? '/pending'
+                                : '/settings/account'
                   }
                 >
                   {n.user ? (
@@ -124,6 +137,15 @@ export default function Notifications() {
           </section>
         )}
       </Result>
+      {noticeId && (
+        <AccountNotice
+          id={noticeId}
+          close={() => {
+            setSelected(null)
+            setParams({}, { replace: true })
+          }}
+        />
+      )}
     </>
   )
 }

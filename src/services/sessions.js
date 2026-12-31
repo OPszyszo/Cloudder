@@ -1,5 +1,20 @@
 import { action, edge, native, desktop } from './api'
 
+let temporaryDeviceId
+export function installationId() {
+  const key = 'cloudder.device.' + (native ? 'android' : desktop ? 'windows' : 'browser')
+  try {
+    let id = localStorage.getItem(key)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || '')) {
+      id = crypto.randomUUID()
+      localStorage.setItem(key, id)
+    }
+    return id
+  } catch {
+    return (temporaryDeviceId ||= crypto.randomUUID())
+  }
+}
+
 export function deviceInfo() {
   const agent = navigator.userAgent
   const platform = native
@@ -28,6 +43,7 @@ export function deviceInfo() {
               ? 'Safari'
               : 'Browser'
   return {
+    device_id: installationId(),
     platform,
     app_type,
     device_name: platform + (native ? ' phone' : desktop ? ' Desktop' : ' device'),
@@ -42,7 +58,7 @@ export function setupSession(session) {
   } catch {
     key = session.user.id
   }
-  const storageKey = 'cloudder.seen.' + key
+  const storageKey = 'cloudder.seen.v2.' + key
   let pending = false
   async function touch() {
     if (

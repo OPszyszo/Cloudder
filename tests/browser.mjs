@@ -23,6 +23,7 @@ await pg.query(
   [otherId, { username: 'another_member' }],
 )
 await pg.query('insert into auth.sessions values ($1,$2)', [otherSession, otherId])
+await pg.query('update public.profiles set setup_completed_at=now() where id in($1,$2)', [uid, otherId])
 await pg.query("insert into public.user_badges(user_id,badge) values ($1,'Verified'),($2,'Verified')", [
   uid,
   otherId,
@@ -93,7 +94,6 @@ await context.addInitScript(() => {
 })
 const memberContext = await browser.newContext({ viewport: { width: 360, height: 800 } })
 const setupRoutes = async (context, uid, sid, user) => {
-  await context.addInitScript((id) => localStorage.setItem('cloudder.tour.12.' + id, 'done'), uid)
   await context.route('https://local-test.supabase.co/**', async (route) => {
     const req = route.request(),
       path = new URL(req.url()).pathname
@@ -343,7 +343,11 @@ try {
   await page.getByText(/Edited/).waitFor()
   await button('Post options').click()
   await button('Pin to profile').click()
-  await page.getByText('Pinned', { exact: true }).waitFor()
+  await page.getByRole('dialog', { name: 'Post options' }).waitFor({ state: 'hidden' })
+  assert.equal(await page.getByText('Pinned', { exact: true }).count(), 0)
+  await go('discover')
+  await page.getByText('Revised #sample', { exact: true }).waitFor()
+  assert.equal(await page.getByText('Pinned', { exact: true }).count(), 0)
   await go('@localtester')
   await page.locator('.post').waitFor()
   assert.equal(await page.locator('.post').count(), 1)
@@ -355,6 +359,7 @@ try {
   await go(postPath)
   await button('Post options').click()
   await button('Unpin from profile').click()
+  await page.getByRole('dialog', { name: 'Post options' }).waitFor({ state: 'hidden' })
   await page.getByText('Pinned', { exact: true }).waitFor({ state: 'hidden' })
   await go('discover')
   await page.locator('article').waitFor()
@@ -519,6 +524,15 @@ try {
   await button('History · 1 warning').waitFor()
   await member.goto(base + 'notifications')
   await member.getByText(/Account warning/).waitFor()
+  await member.getByText(/Account warning/).click()
+  const warning = member.getByRole('dialog', { name: 'Account warning', exact: true })
+  await warning.getByText('Please review the community guidelines.', { exact: true }).waitFor()
+  await warning.getByText('Cloudder moderation', { exact: true }).waitFor()
+  assert(new URL(member.url()).pathname.endsWith('/notifications'))
+  assert(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await member.screenshot({ path: '.tmp/warning-notice.png', fullPage: true })
+  await warning.getByRole('button', { name: 'Understood' }).click()
+  assert.equal(await member.getByRole('dialog').count(), 0)
   await member.waitForLoadState('networkidle')
   await button('Ban').click()
   await page.locator('dialog textarea').fill('Repeated violation of community guidelines.')

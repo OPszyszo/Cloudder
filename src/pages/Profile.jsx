@@ -55,9 +55,6 @@ export default function Profile() {
             <div className="panel cell stack profile">
               <div className="row between">
                 <Avatar user={p} large />
-                <button className="icon" aria-label="Share profile QR code" onClick={() => setQr(true)}>
-                  <QrCode />
-                </button>
                 {p.id === me.id ? (
                   <Link className="outline" to="/settings/profile">
                     <Pencil />
@@ -71,7 +68,17 @@ export default function Profile() {
                 <h1>
                   <Name user={p} compact />
                 </h1>
-                <p>@{p.username}</p>
+                <div className="profile-handle row">
+                  <p>@{p.username}</p>
+                  <button
+                    className="icon profile-qr-button"
+                    aria-label="Share profile QR code"
+                    title="Profile QR code"
+                    onClick={() => setQr(true)}
+                  >
+                    <QrCode size={18} />
+                  </button>
+                </div>
               </div>
               <div className="row wrap">
                 <BadgeGroup user={p} full />
@@ -131,6 +138,7 @@ export default function Profile() {
             {p.can_read && pinned.data && (
               <div className="panel">
                 <Post
+                  showPin
                   post={pinned.data}
                   refresh={() => {
                     pinned.refresh()

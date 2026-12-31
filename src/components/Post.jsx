@@ -57,7 +57,7 @@ export function Gallery({ images }) {
   )
 }
 const kinds = { like: ThumbsUp, love: Heart, insightful: Lightbulb, dislike: ThumbsDown }
-export function Post({ post, refresh, detail = false }) {
+export function Post({ post, refresh, detail = false, showPin = false }) {
   const { me, notify } = useApp(),
     task = useTask(),
     [panel, set] = useState(null),
@@ -79,7 +79,7 @@ export function Post({ post, refresh, detail = false }) {
   return (
     <ContentFilter text={post.body}>
       <article className="post">
-        {post.pinned && (
+        {showPin && post.pinned && (
           <small className="row pinned-label">
             <Pin size={14} />
             Pinned

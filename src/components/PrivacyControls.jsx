@@ -109,18 +109,29 @@ export function ActiveSessions() {
   const query = useRead('sessions'),
     task = useTask(),
     { notify } = useApp()
-  async function revoke(id, current = false) {
-    if (!confirm(current ? 'Log out of this device?' : 'Log out of this device and revoke its access?'))
+  async function revoke(session) {
+    const count = Number(session.session_count || 1)
+    if (
+      !confirm(
+        session.legacy && count > 1
+          ? 'Log out of all ' +
+              count +
+              ' earlier sign-ins in this group? This can include multiple devices.'
+          : session.current
+            ? 'Log out of this device?'
+            : 'Log out of this device and revoke its access?',
+      )
+    )
       return
-    await action('revoke_session', { id })
+    const result = await action('revoke_session', { id: session.id })
     query.refresh()
-    if (current) await signOut()
+    if (session.current || result.ends_current) await signOut()
     else notify('Device access revoked.')
   }
   return (
     <section className="stack">
       <h3>Active Sessions</h3>
-      <p>Online means active within the last five minutes. Device names are approximate.</p>
+      <p>Each installation appears once. Online means active within the last five minutes.</p>
       <Result query={query}>
         {(sessions) => (
           <>
@@ -128,10 +139,22 @@ export function ActiveSessions() {
               <div className="session-row" key={session.id}>
                 <Laptop size={20} />
                 <div>
-                  <strong>{session.device_name}</strong>
+                  <strong>
+                    {session.legacy && session.session_count > 1
+                      ? 'Earlier ' + session.platform + ' sign-ins'
+                      : session.device_name}
+                  </strong>
                   <small>
                     {session.platform} · {session.app_type}
                   </small>
+                  {session.session_count > 1 && (
+                    <small>
+                      {session.session_count} sign-ins ·{' '}
+                      {session.legacy
+                        ? 'Grouped by app and device label; may include multiple devices'
+                        : 'One installation'}
+                    </small>
+                  )}
                   <small>
                     {session.last_seen && Date.now() - Date.parse(session.last_seen) < 300000
                       ? 'Online'
@@ -144,7 +167,7 @@ export function ActiveSessions() {
                 <button
                   className="outline"
                   disabled={task.busy}
-                  onClick={() => task.run(() => revoke(session.id, session.current))}
+                  onClick={() => task.run(() => revoke(session))}
                 >
                   <LogOut size={16} />
                   Log out

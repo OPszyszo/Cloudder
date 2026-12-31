@@ -16,6 +16,8 @@ import Install from './components/Install'
 import './styles/base.css'
 import './styles/app.css'
 import './styles/features.css'
+import './styles/experience.css'
+const AccountSetup = lazy(() => import('./pages/AccountSetup'))
 const Social = lazy(() => import('./layouts/Social'))
 const Admin = lazy(() => import('./pages/Admin'))
 const publicPaths = ['login', 'register', 'forgot-password', 'verify-email', 'reset-password']
@@ -320,7 +322,9 @@ function Application() {
     <Result query={me}>
       {(user) => (
         <Suspense fallback={<Loading />}>
-          {adminPath ? (
+          {user.needs_setup ? (
+            <AccountSetup />
+          ) : adminPath ? (
             user.admin || user.moderator ? (
               <Admin />
             ) : (

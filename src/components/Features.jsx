@@ -3,14 +3,11 @@ import { Link } from 'react-router-dom'
 import {
   CalendarClock,
   Check,
-  ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   Hash,
   MessageSquare,
-  QrCode,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react'
 import { useApp, useTask } from '../hooks/useData'
@@ -262,21 +259,21 @@ export function MyPosts({ pending = false }) {
 }
 export const feedbackCategories = ['Suggestion', 'Bug Report', 'General']
 export const feedbackStatuses = ['Under Review', 'Planned', 'Resolved', 'Rejected']
-export function Feedback() {
+export function Feedback({ embedded = false }) {
   const task = useTask(),
     q = useCursor('my_feedback'),
     [sent, setSent] = useState(false)
   return (
     <>
-      <div className="heading">
+      <div className="heading feedback-heading">
         <div>
           <p>Help shape Cloudder</p>
-          <h1>Feedback</h1>
+          {embedded ? <h2>Feedback</h2> : <h1>Feedback</h1>}
         </div>
         <MessageSquare />
       </div>
       <form
-        className="panel cell stack"
+        className={embedded ? 'stack feedback-form' : 'panel cell stack'}
         onSubmit={(e) => {
           e.preventDefault()
           const form = e.target,
@@ -289,7 +286,7 @@ export function Feedback() {
           })
         }}
       >
-        <h2>Have an idea? Found a problem?</h2>
+        <h3>Have an idea? Found a problem?</h3>
         <p>
           Only you and Cloudder administrators can see your feedback. Please leave out passwords and
           other private information.
@@ -328,7 +325,7 @@ export function Feedback() {
         <ErrorText text={task.error} />
         <Submit busy={task.busy}>Send feedback</Submit>
       </form>
-      <h2 className="section-title">Your feedback</h2>
+      <h3 className="section-title">Your feedback</h3>
       <Result query={q}>
         {() => (
           <div className="panel list">
@@ -407,97 +404,5 @@ export function WhatsNew() {
         )}
       </Result>
     </>
-  )
-}
-const steps = [
-  {
-    icon: Sparkles,
-    title: 'A little room to be yourself',
-    text: 'Welcome to Cloudder. Share your own work, find your people and keep control of your account.',
-    link: '/home',
-    label: 'Your home feed',
-  },
-  {
-    icon: Hash,
-    title: 'Find your next conversation',
-    text: 'Explore trending hashtags and public posts. Follow people or hashtags to make your feed your own.',
-    link: '/discover',
-    label: 'Discover',
-  },
-  {
-    icon: CalendarClock,
-    title: 'Share now. Or make a plan.',
-    text: 'Create a post with up to four photos, or schedule up to five posts for later. Links from new domains are reviewed first.',
-    link: '/scheduled',
-    label: 'Scheduled posts',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Your account, your choices',
-    text: 'Manage connected accounts, privacy, hidden words, notifications and active sessions in Settings. You can temporarily deactivate your account too.',
-    link: '/settings/account',
-    label: 'Account settings',
-  },
-  {
-    icon: QrCode,
-    title: 'Bring your people with you',
-    text: 'Share a profile QR code. Visit What’s New for updates, and send feedback to help us improve Cloudder.',
-    link: '/whats-new',
-    label: 'What’s New',
-  },
-]
-export function WelcomeTour() {
-  const { me } = useApp(),
-    key = 'cloudder.tour.12.' + me.id
-  const [open, setOpen] = useState(() => !localStorage.getItem(key)),
-    [step, setStep] = useState(0)
-  useEffect(() => {
-    const show = () => {
-      setStep(0)
-      setOpen(true)
-    }
-    window.addEventListener('cloudder-tour', show)
-    return () => window.removeEventListener('cloudder-tour', show)
-  }, [])
-  function finish() {
-    localStorage.setItem(key, 'done')
-    setOpen(false)
-  }
-  if (!open) return null
-  const current = steps[step],
-    Icon = current.icon
-  return (
-    <Modal title="Welcome to Cloudder" close={finish}>
-      <div className="stack welcome-tour">
-        <div className="tour-icon">
-          <Icon size={38} />
-        </div>
-        <small>
-          Step {step + 1} of {steps.length}
-        </small>
-        <progress aria-label="Tour progress" value={step + 1} max={steps.length} />
-        <h2>{current.title}</h2>
-        <p>{current.text}</p>
-        <Link to={current.link} onClick={finish}>
-          {current.label} →
-        </Link>
-        <div className="row between wrap">
-          <button onClick={finish}>Skip tour</button>
-          <div className="row">
-            <button className="outline" disabled={!step} onClick={() => setStep(step - 1)}>
-              <ChevronLeft />
-              Back
-            </button>
-            <button
-              className="primary"
-              onClick={() => (step === steps.length - 1 ? finish() : setStep(step + 1))}
-            >
-              {step === steps.length - 1 ? 'Finish' : 'Next'}
-              <ChevronRight />
-            </button>
-          </div>
-        </div>
-      </div>
-    </Modal>
   )
 }

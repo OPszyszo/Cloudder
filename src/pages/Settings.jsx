@@ -5,24 +5,23 @@ import {
   Sun,
   Moon,
   LogOut,
-  Upload,
   UserRound,
   LockKeyhole,
   Bell,
   ShieldCheck,
   Palette,
   Settings2,
+  MessageSquare,
 } from 'lucide-react'
 import { useApp, useTask } from '../hooks/useData'
 import { useRead, usePage } from '../hooks/usePage'
 import { ErrorText, Field, Pager, Result, Submit, Modal } from '../components/Base'
-import { Avatar, Verified } from '../components/People'
-import { Preview } from '../components/Composer'
+import { Verified } from '../components/People'
 import { action, db, edge, oauth, signOut, unwrap } from '../services/api'
-import { accepts, prepare, upload, cleanup } from '../services/images'
 import { HiddenWords, ActiveSessions } from '../components/PrivacyControls'
 import NotificationControls from '../components/NotificationControls'
-import { ProfileQR } from '../components/Features'
+import { Feedback } from '../components/Features'
+import ProfileEditor from '../components/ProfileEditor'
 const sections = {
   account: Settings2,
   profile: UserRound,
@@ -30,6 +29,7 @@ const sections = {
   notifications: Bell,
   security: ShieldCheck,
   appearance: Palette,
+  feedback: MessageSquare,
 }
 export default function Settings() {
   return (
@@ -37,24 +37,42 @@ export default function Settings() {
       <div className="heading">
         <h1>Settings</h1>
       </div>
-      <nav className="tabs wrap">
-        {Object.entries(sections).map(([name, Icon]) => (
-          <NavLink key={name} to={'/settings/' + name}>
-            <Icon size={16} />
-            {name}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="panel stack cell">
-        <Routes>
-          <Route path="account" element={<Account />} />
-          <Route path="profile" element={<ProfileSettings />} />
-          <Route path="privacy" element={<Privacy />} />
-          <Route path="security" element={<Security />} />
-          <Route path="notifications" element={<Preferences />} />
-          <Route path="appearance" element={<Appearance />} />
-          <Route path="*" element={<Navigate to="/settings/account" replace />} />
-        </Routes>
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {Object.entries(sections).map(([name, Icon]) => (
+            <NavLink key={name} to={'/settings/' + name}>
+              <Icon size={16} />
+              <span className="capital">
+                {name}
+                <small>
+                  {
+                    {
+                      account: 'Sign-in & account',
+                      profile: 'Your public profile',
+                      privacy: 'Visibility & filters',
+                      notifications: 'Activity & alerts',
+                      security: 'Password & devices',
+                      appearance: 'Theme & display',
+                      feedback: 'Ideas & support',
+                    }[name]
+                  }
+                </small>
+              </span>
+            </NavLink>
+          ))}
+        </nav>
+        <section className="panel stack cell settings-content">
+          <Routes>
+            <Route path="account" element={<Account />} />
+            <Route path="profile" element={<ProfileSettings />} />
+            <Route path="privacy" element={<Privacy />} />
+            <Route path="security" element={<Security />} />
+            <Route path="notifications" element={<Preferences />} />
+            <Route path="appearance" element={<Appearance />} />
+            <Route path="feedback" element={<Feedback embedded />} />
+            <Route path="*" element={<Navigate to="/settings/account" replace />} />
+          </Routes>
+        </section>
       </div>
     </>
   )
@@ -63,8 +81,7 @@ function Account() {
   const { session, me, refreshMe } = useApp(),
     task = useTask(),
     [deleting, set] = useState(false),
-    [deactivating, setDeactivating] = useState(false),
-    [qr, setQr] = useState(false)
+    [deactivating, setDeactivating] = useState(false)
   return (
     <>
       <h2>Account</h2>
@@ -84,12 +101,6 @@ function Account() {
       <hr />
       <h3>Make Cloudder yours</h3>
       <div className="row wrap feature-shortcuts">
-        <button className="outline" onClick={() => setQr(true)}>
-          Share profile QR
-        </button>
-        <button className="outline" onClick={() => window.dispatchEvent(new Event('cloudder-tour'))}>
-          Replay welcome tour
-        </button>
         <Link to="/scheduled" className="outline">
           Scheduled posts
         </Link>
@@ -99,11 +110,7 @@ function Account() {
         <Link to="/whats-new" className="outline">
           What’s New
         </Link>
-        <Link to="/feedback" className="outline">
-          Send feedback
-        </Link>
       </div>
-      {qr && <ProfileQR user={me} close={() => setQr(false)} />}
       <hr />
       <h3>Deactivate account</h3>
       <p>
@@ -283,88 +290,7 @@ function ConnectedAccounts() {
 function ProfileSettings() {
   const { me } = useApp(),
     q = useRead('profile', { username: me.username })
-  return <Result query={q}>{(user) => <EditProfile user={user} />}</Result>
-}
-function EditProfile({ user }) {
-  const { me, refreshMe, notify } = useApp(),
-    task = useTask(),
-    [avatar, set] = useState(user.avatar)
-  return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault()
-        const values = Object.fromEntries(new FormData(e.target))
-        task.run(async () => {
-          const path = avatar instanceof Blob ? await upload(avatar, 'avatar') : avatar
-          await action('profile', { ...values, path })
-          set(path)
-          refreshMe()
-          notify('Profile updated.')
-          cleanup()
-        })
-      }}
-    >
-      <h2>Edit profile</h2>
-      <div className="row wrap">
-        {avatar instanceof Blob ? (
-          <span className="avatar large">
-            <Preview blob={avatar} />
-          </span>
-        ) : (
-          <Avatar user={{ ...user, avatar }} large />
-        )}
-        <label className="outline upload">
-          <Upload />
-          Choose image
-          <input
-            type="file"
-            accept={accepts}
-            disabled={task.busy}
-            onChange={(e) => {
-              const f = e.target.files[0]
-              e.target.value = ''
-              if (f) task.run(async () => set(await prepare(f, 'avatar', me.max_mb)))
-            }}
-          />
-        </label>
-        {avatar && (
-          <button type="button" disabled={task.busy} onClick={() => set(null)}>
-            Remove
-          </button>
-        )}
-      </div>
-      {avatar instanceof Blob && (
-        <small role="status">Image ready. Select Save changes to update your profile photo.</small>
-      )}
-      <Field
-        label="Username"
-        defaultValue={user.username}
-        name="username"
-        pattern="[a-zA-Z0-9_]{3,24}"
-        title="3–24 letters, numbers or underscores"
-        required
-      />
-      <Field
-        label="Display name"
-        defaultValue={user.display_name}
-        name="display_name"
-        maxLength={64}
-        required
-        pattern=".*\S.*"
-      />
-      <Field label="Bio">
-        <textarea
-          name="bio"
-          maxLength={300}
-          defaultValue={user.bio}
-          placeholder="Up to 300 characters"
-        />
-      </Field>
-      <ErrorText text={task.error} />
-      <Submit busy={task.busy}>Save changes</Submit>
-    </form>
-  )
+  return <Result query={q}>{(user) => <ProfileEditor user={user} />}</Result>
 }
 function Privacy() {
   const { me, refreshMe, notify } = useApp(),

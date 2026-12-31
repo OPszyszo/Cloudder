@@ -48,7 +48,13 @@ export function Feed({ section, filters }) {
     <Result query={query}>
       {() => (
         <>
-          <div className="panel list">
+          <div
+            className={
+              ['following', 'discover', 'search', 'profile_posts', 'hashtag_feed'].includes(section)
+                ? 'post-feed'
+                : 'panel list'
+            }
+          >
             {query.items.map((item) =>
               section === 'people' ? (
                 <div key={item.id} className="row between cell">

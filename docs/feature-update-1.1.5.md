@@ -1,7 +1,9 @@
 # Cloudder v1.1.5 implementation
 
-Internal technical documentation. This update does not create a GitHub Release,
-replace the published v1.1.4 native downloads, or change production What's New entries.
+Internal technical documentation. The initial website delivery preserved the
+v1.1.4 native downloads and production What's New entries. A subsequent explicit
+request authorized the v1.1.5 GitHub Release and matching native installers;
+see [release notes](releases/v1.1.5.md). Production What's New entries remain separate.
 
 ## Features
 
@@ -137,7 +139,8 @@ need device checks. A debug build/sync validates packaging, not those device flo
 5. Verify migration/function status, advisory results, live assets and signed-out
    endpoint checks. Compare record counts and production update-log digest.
 
-Published native installers, download manifests and GitHub Releases stay unchanged.
+The initial website deployment left native installers, manifests and GitHub Releases
+unchanged. The later authorized release provides v1.1.5 Windows/Android installers.
 
 ## Delivery validation results
 
@@ -156,3 +159,8 @@ Published native installers, download manifests and GitHub Releases stay unchang
 
 Device-only flows and a real multi-connection concurrency load test remain the
 validation limits described above. No additional service configuration is required.
+
+The authorized native release also passed both Windows CTest checks and Android
+assembleRelease. APK verification confirms version 1.1.5/code 9, a non-debuggable
+build, all new interface features/native plugins and the same signing certificate
+as v1.1.4. The unsigned Windows app and installer both report version 1.1.5.

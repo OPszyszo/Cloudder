@@ -1,24 +1,24 @@
 {
   "windows": {
     "file": "Cloudder-Setup-x64.exe",
-    "version": "1.1.4",
-    "bytes": 2288509,
-    "sha256": "363834e6fdb10ae8a0dbafcbea4ce89b2cc2010d4075570a5c071845d1a21f00",
+    "version": "1.1.5",
+    "bytes": 2288478,
+    "sha256": "6d79ba288ef67febc8372cc41efe325abdfff4b1b8d8d1a57af60f1d4359aa68",
     "notes": [
-      "Custom system messages from the Cloudder team now open directly in Notifications.",
-      "Updated account setup, settings, profile QR sharing and warning details.",
-      "Windows 1.1.4 includes tray operation and a Discord timer measured from app startup."
+      "Profile status, 500-character About Me, and YouTube/Twitch profile links.",
+      "Collaborative posts with invitations and one-level comment replies.",
+      "Date search filters and image upload progress with cancellation and retry."
     ]
   },
   "android": {
     "file": "Cloudder-Android.apk",
-    "version": "1.1.4",
-    "bytes": 5133225,
-    "sha256": "d918feb1fcdaf9d0a58eb3fa21f187d3b303160d280a880bc67de8fc0123f76a",
+    "version": "1.1.5",
+    "bytes": 5138086,
+    "sha256": "781c7f12703341a3c597422d3de341216c6728ec919eca79a0ffb4aefa0b9571",
     "notes": [
-      "Custom system notifications for one person or the whole active community.",
-      "Profile setup, QR sharing, scheduled posts and feedback in Settings.",
-      "Updated warning screens, profile-only pins and grouped active sessions."
+      "Profile status, 500-character About Me, and YouTube/Twitch profile links.",
+      "Collaborative posts with invitations and one-level comment replies.",
+      "Date search filters and image upload progress with cancellation and retry."
     ]
   }
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CalendarDays, Flag, Ban, LockKeyhole, Pencil, QrCode } from 'lucide-react'
+import { PlatformIcon } from '../components/PlatformIcon'
 import { ProfileQR } from '../components/Features'
 import { Feed } from './Feed'
 import { Avatar, Name, Follow, Report, BadgeGroup } from '../components/People'
@@ -68,6 +69,7 @@ export default function Profile() {
                 <h1>
                   <Name user={p} compact />
                 </h1>
+                {p.profile_status && <p className="profile-status">{p.profile_status}</p>}
                 <div className="profile-handle row">
                   <p>@{p.username}</p>
                   <button
@@ -83,7 +85,28 @@ export default function Profile() {
               <div className="row wrap">
                 <BadgeGroup user={p} full />
               </div>
-              {p.bio && <div className="body-text">{p.bio}</div>}
+              {p.bio && (
+                <section className="profile-about">
+                  <h2>About Me</h2>
+                  <div className="body-text">{p.bio}</div>
+                </section>
+              )}
+              {(p.youtube_url || p.twitch_url) && (
+                <div className="row wrap profile-socials">
+                  {p.youtube_url && (
+                    <a href={p.youtube_url} target="_blank" rel="noopener noreferrer">
+                      <PlatformIcon platform="youtube" />
+                      YouTube
+                    </a>
+                  )}
+                  {p.twitch_url && (
+                    <a href={p.twitch_url} target="_blank" rel="noopener noreferrer">
+                      <PlatformIcon platform="twitch" />
+                      Twitch
+                    </a>
+                  )}
+                </div>
+              )}
               <small className="row">
                 <CalendarDays size={16} />
                 Joined {new Date(p.created_at).toLocaleDateString('en', { dateStyle: 'long' })}

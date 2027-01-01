@@ -1,0 +1,151 @@
+.profile-status {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.profile-about h2 {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.profile-socials a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.date-filters {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.date-filters .field {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 13px;
+}
+.date-filters input,
+.date-filters select {
+  width: 100%;
+  min-width: 0;
+}
+.date-filters button {
+  margin-bottom: 7px;
+  font-size: 13px;
+}
+.collaborator-picker {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.collaborator-picker .person,
+.collaborator-picker .person-link {
+  min-width: 0;
+}
+.collaborator-picker .person-link > span {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.collaborator-byline {
+  font-size: 13px;
+  gap: 8px;
+}
+.comment-actions {
+  color: var(--blue);
+  font-size: 13px;
+}
+.reply-thread {
+  border-left: 2px solid var(--rule);
+  padding-left: 14px;
+  margin-top: 4px;
+}
+.reply-thread[hidden] {
+  display: none;
+}
+.reply-thread .comment {
+  padding: 12px 0;
+  border: 0;
+}
+.reply-thread .comment .person {
+  font-size: 13px;
+}
+.reply-thread .avatar {
+  width: 32px;
+  height: 32px;
+}
+.reply-thread .pager {
+  padding: 10px 0;
+  font-size: 12px;
+  gap: 8px;
+}
+.upload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.upload-item {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.upload-preview {
+  flex: 0 0 64px;
+  height: 64px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.upload-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.upload-details {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.upload-details progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--blue);
+}
+.upload-details button {
+  font-size: 12px;
+  padding: 0;
+  align-self: start;
+}
+.upload-details .error {
+  padding: 5px;
+  margin: 0;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .reply-thread {
+    padding-left: 10px;
+  }
+  .reply-thread .comment > .row {
+    flex-wrap: wrap;
+  }
+  .upload-preview {
+    flex-basis: 48px;
+    height: 48px;
+  }
+  .collaborator-picker {
+    padding: 10px;
+  }
+}

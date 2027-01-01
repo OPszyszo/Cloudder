@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useData } from './useData'
-export const useRead = (section, filters = {}) => useData('read_data', { section, filters })
+export const useRead = (section, filters = {}, enabled = true) =>
+  useData('read_data', { section, filters }, enabled)
 export function usePage(section, filters = {}) {
   const [page, set] = useState(0)
   const result = useRead(section, { ...filters, page })

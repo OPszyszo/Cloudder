@@ -10,6 +10,7 @@ import { useApp, useDelay, useTask } from '../hooks/useData'
 import { usePage, useRead } from '../hooks/usePage'
 import { Suggestions, FollowedHashtags, HashtagFollow } from '../components/Discovery'
 import { Trending } from '../components/Features'
+import { dateBounds } from '../utils/dates'
 
 function DiscoveryLayout({ children }) {
   return (
@@ -115,10 +116,22 @@ export function Explore({ discover = false }) {
     setTab = (t) => setParams({ ...Object.fromEntries(params), tab: t }, { replace: true }),
     [category, setCategory] = useState(''),
     [order, setOrder] = useState('latest'),
-    [format, setFormat] = useState('')
+    [format, setFormat] = useState(''),
+    [dateMode, setDateMode] = useState(''),
+    [from, setFrom] = useState(''),
+    [to, setTo] = useState('')
+  let dates = {},
+    dateError = ''
+  if (dateMode && tab === 'posts') {
+    try {
+      dates = dateBounds(from, dateMode === 'range' ? to : from)
+    } catch (error) {
+      dateError = error.message
+    }
+  }
   const text = params.get('q') || '',
     q = useDelay(text.trim()),
-    filters = { q, category, order, format, discover }
+    filters = { q, category, order, format, discover, ...dates }
   const section = tab === 'posts' ? (discover ? 'discover' : 'search') : tab
   const Layout = discover ? DiscoveryLayout : Fragment
   return (
@@ -173,12 +186,67 @@ export function Explore({ discover = false }) {
               <option value="text">Text only</option>
             </select>
           </div>
+          <div className="date-filters">
+            <label className="field">
+              Date
+              <select
+                aria-label="Date filter"
+                value={dateMode}
+                onChange={(e) => setDateMode(e.target.value)}
+              >
+                <option value="">Any date</option>
+                <option value="date">Specific date</option>
+                <option value="range">Date range</option>
+              </select>
+            </label>
+            {dateMode && (
+              <label className="field">
+                {dateMode === 'range' ? 'From' : 'On'}
+                <input
+                  aria-label={dateMode === 'range' ? 'From date' : 'On date'}
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+            )}
+            {dateMode === 'range' && (
+              <label className="field">
+                To
+                <input
+                  aria-label="To date"
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+            )}
+            {dateMode && (
+              <button
+                onClick={() => {
+                  setDateMode('')
+                  setFrom('')
+                  setTo('')
+                }}
+              >
+                Clear dates
+              </button>
+            )}
+          </div>
+          {dateMode && !dateError && (
+            <small role="status">
+              {dateMode === 'range' ? from + ' – ' + to : 'On ' + from} ·{' '}
+              {Intl.DateTimeFormat().resolvedOptions().timeZone}
+            </small>
+          )}
+          <ErrorText text={dateError} />
           {order === 'popular' && (
             <small>Sorted by positive reactions plus comments. Newest first for ties.</small>
           )}
         </>
       )}
-      {!discover && !q ? (
+      {dateError ? null : !discover && !q && !dates.date_from ? (
         <div className="panel empty">
           <Search />
           <h3>Search Cloudder</h3>
@@ -259,7 +327,7 @@ function Discussion({ post, refresh }) {
         {() => (
           <>
             {comments.items.map((c) => (
-              <Comment key={c.id} item={c} owner={post.author} refresh={reload} />
+              <Comment key={c.id} item={c} owner={post.author} post={post} refresh={reload} />
             ))}
             {!comments.items.length && <p className="cell">No comments yet.</p>}
             <Pager {...comments.pager} />

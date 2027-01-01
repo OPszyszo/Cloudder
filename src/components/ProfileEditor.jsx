@@ -6,10 +6,13 @@ import { accepts, prepare, upload, cleanup } from '../services/images'
 import { Avatar } from './People'
 import { Preview } from './Composer'
 import { Field, ErrorText, Submit } from './Base'
+import { characterCount, socialURL } from '../utils/profile'
 export default function ProfileEditor({ user, onSaved, submitLabel = 'Save changes', setup = false }) {
   const { me, refreshMe, notify } = useApp(),
     task = useTask(),
-    [avatar, set] = useState(user.avatar)
+    [avatar, set] = useState(user.avatar),
+    [status, setStatus] = useState(user.profile_status || ''),
+    [bio, setBio] = useState(user.bio || '')
   return (
     <form
       className="stack"
@@ -17,6 +20,10 @@ export default function ProfileEditor({ user, onSaved, submitLabel = 'Save chang
         e.preventDefault()
         const values = Object.fromEntries(new FormData(e.target))
         task.run(async () => {
+          if (characterCount(status) > 25 || characterCount(bio) > 500)
+            throw Error('Use up to 25 characters for your status and 500 for About Me.')
+          values.youtube_url = socialURL(values.youtube_url, 'youtube')
+          values.twitch_url = socialURL(values.twitch_url, 'twitch')
           const path = avatar instanceof Blob ? await upload(avatar, 'avatar') : avatar
           await action('profile', { ...values, path })
           set(path)
@@ -75,15 +82,41 @@ export default function ProfileEditor({ user, onSaved, submitLabel = 'Save chang
         required
         pattern=".*\S.*"
       />
-      <Field label="Bio">
+      <Field label="Profile status">
+        <input
+          name="profile_status"
+          value={status}
+          placeholder="What’s on your mind?"
+          onChange={(e) => setStatus(Array.from(e.target.value).slice(0, 25).join(''))}
+        />
+        <small>{characterCount(status)} / 25 characters</small>
+      </Field>
+      <Field label="About Me">
         <textarea
           aria-label="Bio"
           name="bio"
-          maxLength={300}
-          defaultValue={user.bio}
-          placeholder="Up to 300 characters"
+          value={bio}
+          onChange={(e) => setBio(Array.from(e.target.value).slice(0, 500).join(''))}
+          placeholder="Tell people a little about yourself"
         />
+        <small>{characterCount(bio)} / 500 characters</small>
       </Field>
+      <Field
+        label="YouTube URL"
+        name="youtube_url"
+        type="url"
+        maxLength={2048}
+        defaultValue={user.youtube_url || ''}
+        placeholder="https://www.youtube.com/@yourchannel"
+      />
+      <Field
+        label="Twitch URL"
+        name="twitch_url"
+        type="url"
+        maxLength={2048}
+        defaultValue={user.twitch_url || ''}
+        placeholder="https://www.twitch.tv/yourchannel"
+      />
       <ErrorText text={task.error} />
       <Submit busy={task.busy}>{submitLabel}</Submit>
     </form>

@@ -17,6 +17,7 @@ import './styles/base.css'
 import './styles/app.css'
 import './styles/features.css'
 import './styles/experience.css'
+import './styles/update115.css'
 const AccountSetup = lazy(() => import('./pages/AccountSetup'))
 const Social = lazy(() => import('./layouts/Social'))
 const Admin = lazy(() => import('./pages/Admin'))

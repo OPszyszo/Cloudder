@@ -5,6 +5,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { featureChecks } from './features-browser.mjs'
+import { update115Checks } from './update115-browser.mjs'
 
 // Tests use disposable identities and PostgreSQL in memory. No hosted accounts or posts.
 const pg = await database(),
@@ -568,6 +569,7 @@ try {
   await member.locator('dialog .Verified').waitFor()
   await member.getByRole('button', { name: 'Close', exact: true }).click()
   await featureChecks({ page, member, pg, uid, otherId, base, shot })
+  await update115Checks({ page, member, pg, uid, otherId, base, shot })
   await pg.query('select public.cache_github_release($1)', [
     {
       id: 456789,

@@ -132,16 +132,32 @@ Deno.serve(async (req) => {
       Math.max(size.width, size.height) > max
     )
       return fail('Unsupported image format or dimensions.')
-    const path = user.id + '/' + type + '/' + crypto.randomUUID() + '.' + size.type
+    const uploadId = form.get('upload_id')
+    if (
+      uploadId !== null &&
+      (typeof uploadId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uploadId))
+    )
+      return fail('Invalid upload identifier.')
+    const path = user.id + '/' + type + '/' + (uploadId || crypto.randomUUID()) + '.' + size.type
+    const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('')
+    if (uploadId) {
+      const existing = await admin.rpc('completed_upload', {
+        owner_id: user.id,
+        upload_path: path,
+        checksum,
+      })
+      if (existing.error) throw existing.error
+      if (existing.data === true) return reply({ path })
+    }
     const uploaded = await bucket.upload(path, bytes, {
       contentType: mime,
       cacheControl: '0',
       upsert: false,
     })
     if (uploaded.error) throw uploaded.error
-    const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('')
     const recorded = await admin.rpc('record_media', {
       owner_id: user.id,
       path,

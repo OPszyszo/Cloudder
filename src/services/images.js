@@ -1,4 +1,4 @@
-import { edge } from './api'
+import { edge, uploadCredentials } from './api'
 export const accepts = 'image/jpeg,image/png,image/webp'
 export async function prepare(file, purpose, limit) {
   if (!accepts.split(',').includes(file.type) || file.size > limit * 1048576)
@@ -24,10 +24,47 @@ export async function prepare(file, purpose, limit) {
   if (!blob || blob.size > limit * 1048576) throw Error('Please choose a smaller image.')
   return blob
 }
-export async function upload(blob, purpose) {
+export async function upload(blob, purpose, options = {}) {
   const data = new FormData()
   data.append('file', blob, 'upload.webp')
   data.append('purpose', purpose)
+  if (options.id) data.append('upload_id', options.id)
+  if (options.onProgress) {
+    const credentials = await uploadCredentials()
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      const abort = () => xhr.abort()
+      const finish = (error, path) => {
+        options.signal?.removeEventListener('abort', abort)
+        if (error) reject(error)
+        else resolve(path)
+      }
+      if (options.signal?.aborted) return reject(new DOMException('Upload cancelled.', 'AbortError'))
+      xhr.open('POST', credentials.url)
+      for (const [name, value] of Object.entries(credentials.headers)) xhr.setRequestHeader(name, value)
+      xhr.timeout = 120000
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable)
+          options.onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)))
+      }
+      xhr.onload = () => {
+        let result
+        try {
+          result = JSON.parse(xhr.responseText)
+        } catch {
+          /* Handled as an invalid server response. */
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && result?.path) finish(null, result.path)
+        else finish(Error(result?.error || 'Image upload failed. Please retry.'))
+      }
+      xhr.onerror = () => finish(Error('Connection interrupted. Check your network and retry.'))
+      xhr.ontimeout = () => finish(Error('Upload timed out. Check your network and retry.'))
+      xhr.onabort = () =>
+        finish(new DOMException('Upload cancelled. Retry when you are ready.', 'AbortError'))
+      options.signal?.addEventListener('abort', abort, { once: true })
+      xhr.send(data)
+    })
+  }
   return (await edge(data)).path
 }
 export function cleanup() {

@@ -1,13 +1,13 @@
 {
   "name": "cloudder",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "Cloudder web, Windows, and Android applications",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "sync": "npm run build && cap sync android",
-    "test": "node tests/database.mjs && node tests/account-function.mjs && node tests/push.mjs && node tests/releases.mjs && node tests/security.mjs && node tests/browser.mjs",
+    "test": "node tests/database.mjs && node tests/account-function.mjs && node tests/push.mjs && node tests/releases.mjs && node tests/security.mjs && node tests/update115.mjs && node tests/upload115.mjs && node tests/browser.mjs",
     "test:downloads": "node tests/downloads.mjs",
     "test:preview": "node tests/preview.mjs",
     "hosted": "node tests/hosted.mjs"

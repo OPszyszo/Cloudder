@@ -10,6 +10,7 @@ import { action, native } from '../services/api'
 import ContentFilter from '../components/ContentFilter'
 import AccountNotice from '../components/AccountNotice'
 import SystemMessage from '../components/SystemMessage'
+import { CollaborationInvitations } from '../components/Collaborators'
 export default function Notifications() {
   const [params, setParams] = useSearchParams(),
     [selected, setSelected] = useState(null),
@@ -39,6 +40,7 @@ export default function Notifications() {
         </Link>
       </div>
       <ErrorText text={task.error} />
+      <CollaborationInvitations />
       <Result query={requests}>
         {() =>
           !!(requests.items.length || requests.pager.page) && (

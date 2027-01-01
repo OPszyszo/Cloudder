@@ -46,6 +46,15 @@ export async function edge(body) {
   }
   return result.data
 }
+export async function uploadCredentials() {
+  if (!db) throw Error('Supabase is not configured.')
+  const { data, error } = await db.auth.getSession()
+  if (error || !data.session) throw Error('Sign in again before uploading.')
+  return {
+    url: url + '/functions/v1/account',
+    headers: { apikey: key, Authorization: 'Bearer ' + data.session.access_token },
+  }
+}
 export async function oauth(provider, { link = false } = {}) {
   if (!db) throw Error('Supabase is not configured.')
   const settings = await fetch(url + '/auth/v1/settings', { headers: { apikey: key } })
